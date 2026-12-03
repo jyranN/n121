@@ -1,0 +1,1840 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="robots" content="noindex,nofollow,noarchive" />
+<title>N12.1</title>
+<style>
+  :root{
+    --bg:#080a0f; --panel:rgba(18,23,32,.82); --line:rgba(255,255,255,.10);
+    --text:#e7edf6; --muted:#8b98ab; --warm:#ffd9a8; --cool:#6fa0ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;-webkit-font-smoothing:antialiased}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+  #c.dragging{cursor:grabbing}
+  .vignette{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%, transparent 58%, rgba(0,0,0,.5) 100%)}
+
+  .hud{position:fixed;left:24px;top:22px;z-index:5;max-width:430px;pointer-events:none}
+  .hud h1{margin:0 0 8px;font-size:17px;font-weight:700;letter-spacing:.2px}
+  .hud p{margin:0;font-size:12.5px;line-height:1.75;color:var(--muted)}
+  .hud .tag{display:inline-block;margin-top:10px;font-size:11px;color:#cfd8e6;
+    border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.04)}
+  .hud kbd{font-family:inherit;background:rgba(255,255,255,.08);border:1px solid var(--line);
+    border-radius:5px;padding:1px 6px;font-size:11px;color:var(--text)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;margin:0 4px 1px 0}
+  .dot.w{background:var(--warm);box-shadow:0 0 8px var(--warm)}
+  .dot.c{background:var(--cool);box-shadow:0 0 8px var(--cool)}
+
+  .seg{position:fixed;left:24px;top:150px;z-index:5;width:250px;display:flex;gap:6px}
+  .seg button{flex:1;font:inherit;font-size:12px;color:var(--muted);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:8px;padding:7px 0;cursor:pointer;transition:.15s}
+  .seg button.on{color:#fff;background:rgba(91,140,255,.22);border-color:rgba(91,140,255,.55)}
+
+  .panel{position:fixed;left:24px;bottom:24px;z-index:5;width:250px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:15px 16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .panel .spec{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6}
+  .panel .spec b{color:var(--text);font-variant-numeric:tabular-nums}
+  .togs{display:flex;gap:6px}
+  .togs button{flex:1;font:inherit;font-size:12px;color:var(--muted);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:8px;padding:8px 0;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:6px}
+  .togs button.on{color:#fff}
+  #tgTop.on{background:rgba(255,217,168,.16);border-color:rgba(255,217,168,.55)}
+  #tgBot.on{background:rgba(111,160,255,.16);border-color:rgba(111,160,255,.55)}
+
+  .map{position:fixed;right:24px;bottom:24px;z-index:5;width:184px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);padding:10px 10px 6px}
+  .map svg{display:block;width:100%;height:auto}
+
+  /* ===== 照片展开 · 电影级动效 ===== */
+  .pb{position:fixed;inset:0;z-index:20;display:none;overflow:hidden}
+  .pb-backdrop{position:absolute;inset:0;background:rgba(4,6,11,0);
+    backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);
+    transition:background .5s ease, backdrop-filter .5s ease}
+  .pb-flash{position:absolute;border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+    background:radial-gradient(circle, rgba(255,245,225,.95) 0%, rgba(255,175,205,.55) 32%, rgba(120,170,255,.18) 55%, rgba(255,175,205,0) 72%)}
+  .pb-ring{position:absolute;border-radius:50%;pointer-events:none;opacity:0;
+    border:2px solid rgba(255,225,195,.9); box-shadow:0 0 34px rgba(255,200,170,.55)}
+  .pb-img{position:absolute;transform-origin:50% 50%;border-radius:10px;opacity:0;
+    box-shadow:0 30px 90px rgba(0,0,0,.7), 0 0 70px rgba(120,170,255,.16);
+    will-change:transform,filter,opacity;backface-visibility:hidden}
+  .pb-shine{position:absolute;pointer-events:none;overflow:hidden;border-radius:10px;opacity:0}
+  .pb-shine::after{content:"";position:absolute;top:-60%;left:-70%;width:38%;height:220%;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent);
+    transform:rotate(16deg)}
+  .pb-shine.go{opacity:1}
+  .pb-shine.go::after{animation:pbSweep 1.05s ease .18s 1}
+  @keyframes pbSweep{from{left:-70%}to{left:140%}}
+  .pb-close{position:fixed;top:22px;right:26px;z-index:22;font-size:26px;color:#e7eef8;cursor:pointer;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:50%;
+    width:44px;height:44px;line-height:1;backdrop-filter:blur(8px);transition:.18s}
+  .pb-close:hover{background:rgba(255,255,255,.18);transform:scale(1.08)}
+  .pb-particles{position:fixed;inset:0;z-index:21;pointer-events:none;overflow:hidden}
+  .pb-particle{position:absolute;will-change:transform,opacity}
+  #petalFx{position:fixed;inset:0;z-index:21;pointer-events:none;display:none}
+  .importBtn{position:fixed;right:24px;bottom:24px;z-index:6;font:inherit;font-size:13px;color:#eaf2ff;
+    background:rgba(120,170,255,.16);border:1px solid rgba(160,200,255,.42);border-radius:12px;
+    padding:10px 15px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    transition:.18s;box-shadow:0 8px 26px rgba(0,0,0,.35)}
+  .importBtn:hover{background:rgba(120,170,255,.3);transform:translateY(-1px)}
+  .importTip{position:fixed;right:24px;bottom:74px;z-index:6;font-size:11px;color:#9fb0c6;pointer-events:none}
+  .importBtn,.importTip{display:none !important}
+  .exitBtn{position:fixed;top:20px;right:20px;z-index:30;font:inherit;font-size:13px;color:#ffe3ea;
+    background:rgba(220,60,90,.22);border:1px solid rgba(255,120,150,.55);border-radius:12px;padding:10px 16px;
+    cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 8px 26px rgba(0,0,0,.4);transition:.18s}
+  .exitBtn:hover{background:rgba(220,60,90,.4)}
+  .exitMask{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+    background:rgba(4,6,11,.78);backdrop-filter:blur(10px)}
+  .exitMask.show{display:flex}
+  .exitDialog{width:min(92vw,440px);background:#141a24;border:1px solid rgba(255,255,255,.12);border-radius:16px;
+    padding:24px;color:#e7edf6;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  .exitDialog h3{margin:0 0 10px;font-size:17px}
+  .exitDialog p{margin:0 0 18px;font-size:13px;line-height:1.75;color:#9fb0c6}
+  .exitDialog .btns{display:flex;gap:10px;flex-wrap:wrap}
+  .exitDialog button{flex:1;min-width:130px;font:inherit;font-size:13px;padding:11px 14px;border-radius:10px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  .exitDialog button:disabled{opacity:.55;cursor:not-allowed}
+  .danger{background:linear-gradient(180deg,#ff5e7d,#e03a5c);color:#fff}
+  .danger:hover:not(:disabled){filter:brightness(1.06)}
+  .safe{background:rgba(255,255,255,.08);color:#e7edf6;border-color:rgba(255,255,255,.16)}
+  .safe:hover:not(:disabled){background:rgba(255,255,255,.14)}
+  .destroyed{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
+    background:#070a0f;color:#dfe7f2;text-align:center}
+  .destroyed.show{display:flex}
+  .destroyed h2{font-size:30px;margin:0;letter-spacing:3px;font-weight:700;
+    background:linear-gradient(120deg,#ffe6c4,#ffd9a8 40%,#bcd4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .destroyed p{color:#8b98ab;font-size:13px}
+
+  .toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.92);z-index:60;display:none;
+    min-width:190px;padding:22px 30px;border-radius:16px;text-align:center;color:#f3f7fd;font-size:19px;letter-spacing:2px;
+    background:rgba(20,26,36,.94);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);box-shadow:0 26px 80px rgba(0,0,0,.6);
+    opacity:0;transition:opacity .22s ease,transform .22s ease}
+  .toast.show{display:block;opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+  .saveDone{position:fixed;inset:0;z-index:62;display:none;align-items:center;justify-content:center;
+    background:rgba(4,6,11,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .saveDone.show{display:flex}
+  .saveCard{width:min(88vw,340px);background:#141a24;border:1px solid rgba(255,255,255,.14);border-radius:18px;
+    padding:28px 24px;text-align:center;color:#eaf1fb;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  .saveCheck{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:28px;font-weight:700;color:#06231a;background:linear-gradient(180deg,#8ef0c0,#39d98a);box-shadow:0 8px 30px rgba(57,217,138,.45)}
+  .saveCard h3{margin:0 0 8px;font-size:18px}
+  .saveCard p{margin:0 0 20px;font-size:15px;color:#cfe0f2;letter-spacing:1px}
+  .saveCard button{font:inherit;font-size:14px;padding:10px 28px;border-radius:10px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(120,170,255,.2);color:#eaf2ff;cursor:pointer;transition:.15s}
+  .saveCard button:hover{background:rgba(120,170,255,.34)}
+
+  .loadTip{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:35;display:none;
+    font-size:12px;color:#cfe0f2;background:rgba(18,23,32,.72);border:1px solid rgba(255,255,255,.12);
+    border-radius:999px;padding:8px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    letter-spacing:.3px;font-variant-numeric:tabular-nums}
+
+  #fallback{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:40px;z-index:30;color:#cdd6e4;font-size:14px;line-height:1.8}
+
+  /* ===== 手机适配 ===== */
+  @media (max-width:640px){
+    .exitBtn{top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
+      padding:9px 13px;font-size:12px;border-radius:10px}
+    .pb-close{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));
+      width:40px;height:40px;font-size:22px}
+    .exitDialog{width:auto;margin:0 16px;padding:20px 18px;border-radius:14px}
+    .exitDialog h3{font-size:16px}
+    .exitDialog .btns{flex-direction:column}
+    .exitDialog button{min-width:0;width:100%;padding:12px 14px}
+    .destroyed h2{font-size:19px}
+    .loadTip{bottom:calc(18px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 14px}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="vignette"></div>
+
+<div class="pb" id="pb">
+  <div class="pb-backdrop" id="pbBackdrop"></div>
+  <div class="pb-flash" id="pbFlash"></div>
+  <div class="pb-ring" id="pbRing"></div>
+  <img class="pb-img" id="pbImg" alt="大图预览">
+  <video class="pb-img" id="pbVideo" muted loop playsinline controls style="object-fit:contain;background:#000"></video>
+  <div class="pb-shine" id="pbShine"></div>
+  <button class="pb-close" id="pbClose" aria-label="关闭">×</button>
+</div>
+<div class="pb-particles" id="pbParticles"></div>
+<canvas id="petalFx"></canvas>
+<input id="mediaInput" type="file" accept="image/*,video/*" multiple style="display:none">
+<button id="importBtn" class="importBtn">＋ 导入照片 / 视频</button>
+<div class="importTip">也可直接把图片/视频拖进页面</div>
+
+<button id="exitBtn" class="exitBtn" style="display:none">退出并销毁</button>
+<div class="exitMask" id="exitMask">
+  <div class="exitDialog" role="dialog" aria-modal="true">
+    <h3>退出后此文件将自动销毁</h3>
+    <p>确认后，服务器上这批照片和视频会被删除，链接将永久失效。建议先「保存全部为 ZIP」到本地。</p>
+    <div class="btns">
+      <button class="safe" id="saveZipBtn">保存全部为 ZIP</button>
+      <button class="danger" id="confirmExitBtn">确认退出并销毁</button>
+    </div>
+  </div>
+</div>
+<div class="destroyed" id="destroyed">
+  <h2>好好生活</h2>
+  <p>作品已从服务器删除，链接永久失效。</p>
+</div>
+<div class="toast" id="toast"></div>
+<div class="saveDone" id="saveDone">
+  <div class="saveCard">
+    <div class="saveCheck">✓</div>
+    <h3>保存成功</h3>
+    <p>生活愉快，天天开心</p>
+    <button id="saveDoneOk">好的</button>
+  </div>
+</div>
+<div class="loadTip" id="loadTip"></div>
+
+<div id="fallback">3D 引擎没加载成功。<br>请刷新页面重试；若仍不行，请检查 /vendor/ 资源是否可访问。</div>
+
+<script src="/vendor/three.min.js"></script>
+<script src="/vendor/Reflector.js"></script>
+<script>
+(function(){
+  window.addEventListener('error', function(ev){
+    try{ fetch('/__diag?stage=err&m='+encodeURIComponent(ev.message||'')+'&s='+(ev.filename||'')+':'+(ev.lineno||0)); }catch(e){}
+  });
+  if (typeof THREE === 'undefined') { document.getElementById('fallback').style.display='grid'; return; }
+  var IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
+
+  // ===== 锁定规格 =====
+  var R = 15, PER_ROW = 28, ROWS = 6;
+  var CIRC = 2 * Math.PI * R;
+  var CELL = CIRC / PER_ROW;
+  var PW = CELL * 0.92, PH = PW * 0.66;
+  var ROW_GAP = PH * 1.18;
+  var WALL_H = (ROWS - 1) * ROW_GAP;
+  var TOP_Y = WALL_H / 2, BOT_Y = -WALL_H / 2;
+  var CEIL_Y = TOP_Y + 1.6, FLOOR_Y = BOT_Y - 1.6;
+
+  var canvas = document.getElementById('c');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !IS_MOBILE, powerPreference:'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  var scene = new THREE.Scene();
+  // 背景：竖向渐变，避免纯黑空洞
+  scene.background = (function(){
+    var c=document.createElement('canvas'); c.width=8; c.height=256; var g=c.getContext('2d');
+    var gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#0d1420'); gr.addColorStop(0.55,'#080b12'); gr.addColorStop(1,'#04060a');
+    g.fillStyle=gr; g.fillRect(0,0,8,256); return new THREE.CanvasTexture(c);
+  })();
+  scene.fog = new THREE.Fog(0x070a10, 20, 70);
+
+  var camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.1, 8000);
+  camera.rotation.order = 'YXZ';
+
+  var wall = new THREE.Group(); scene.add(wall);
+  var room = new THREE.Group(); scene.add(room);
+  var topGroup = new THREE.Group(); var botGroup = new THREE.Group(); scene.add(topGroup, botGroup);
+
+  var state = { vx:0, dragging:false, moved:0, pitch:0 };
+
+  // ===== 占位照片纹理（玻璃液体质感，圆角无硬边框） =====
+  var PALETTE = [[212,72,96],[236,140,68],[232,196,84],[120,190,120],[82,168,196],[98,132,220],[150,110,210],[206,96,170],[70,170,160],[210,120,90]];
+  function roundRectPath(g,x,y,w,h,r){
+    g.beginPath();
+    g.moveTo(x+r,y);
+    g.arcTo(x+w,y,x+w,y+h,r);
+    g.arcTo(x+w,y+h,x,y+h,r);
+    g.arcTo(x,y+h,x,y,r);
+    g.arcTo(x,y,x+w,y,r);
+    g.closePath();
+  }
+  function makeTexture(i){
+    var W=320, H=214, c=document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
+    g.clearRect(0,0,W,H);
+    var m=8, r=26;
+    g.save(); roundRectPath(g,m,m,W-2*m,H-2*m,r); g.clip();
+    var hue=(i*37)%360;
+    var grad=g.createLinearGradient(0,0,W,H);
+    grad.addColorStop(0,'hsla('+hue+',32%,72%,0.26)');
+    grad.addColorStop(0.5,'hsla('+((hue+40)%360)+',26%,56%,0.16)');
+    grad.addColorStop(1,'rgba(140,175,210,0.10)');
+    g.fillStyle=grad; g.fillRect(0,0,W,H);
+    // 玻璃高光斜带
+    var hi=g.createLinearGradient(0,0,W,H);
+    hi.addColorStop(0,'rgba(255,255,255,0.22)');
+    hi.addColorStop(0.4,'rgba(255,255,255,0.03)');
+    hi.addColorStop(0.6,'rgba(255,255,255,0.10)');
+    hi.addColorStop(1,'rgba(255,255,255,0.01)');
+    g.fillStyle=hi; g.fillRect(0,0,W,H);
+    g.restore();
+    // 玻璃边缘
+    g.save(); roundRectPath(g,m,m,W-2*m,H-2*m,r);
+    g.strokeStyle='rgba(190,225,255,0.22)'; g.lineWidth=7; g.stroke();
+    g.strokeStyle='rgba(235,248,255,0.38)'; g.lineWidth=1.5; g.stroke();
+    g.restore();
+    var tex=new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter; return {canvas:c,tex:tex};
+  }
+
+  // ===== 照片墙 =====
+  function rebuildWall(){
+    while (wall.children.length){
+      var m=wall.children.pop(); wall.remove(m);
+      if (m.geometry) m.geometry.dispose();
+      if (m.material){ if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
+    }
+    var idx=0;
+    for (var r=0;r<ROWS;r++){
+      var y=(r-(ROWS-1)/2)*ROW_GAP;
+      for (var i=0;i<PER_ROW;i++){
+        var th=(i/PER_ROW)*Math.PI*2;
+        var sx=Math.sin(th)*R, sz=Math.cos(th)*R;
+        var made=makeTexture(idx);
+        var geo=new THREE.PlaneGeometry(PW,PH);
+        var mat=new THREE.MeshPhysicalMaterial({map:made.tex,transparent:true,opacity:0.9,roughness:0.14,metalness:0.0,clearcoat:0.8,clearcoatRoughness:0.1,side:THREE.DoubleSide});
+        mat.onBeforeCompile=function(shader){
+          // 圆角玻璃折射（收敛到更适合观感）
+          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', [
+            '#ifdef USE_MAP',
+            'vec4 baseTex = texture2D( map, vUv );',
+            'vec2 rp = abs( vUv - 0.5 );',
+            'float rad = 0.10;',
+            'vec2 q = rp - ( vec2(0.5) - vec2(rad) );',
+            'float sdf = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - rad;',
+            'float rimz = smoothstep( 0.05, 0.0, abs( sdf ) );',
+            'vec2 dirC = normalize( vec2(0.5) - vUv + vec2(1e-5) );',
+            'vec2 uvr = clamp( vUv + dirC * rimz * 0.035, 0.0, 1.0 );',
+            'vec3 rc = vec3(',
+            '  texture2D( map, clamp( uvr + dirC * 0.002, 0.0, 1.0 ) ).r,',
+            '  texture2D( map, uvr ).g,',
+            '  texture2D( map, clamp( uvr - dirC * 0.002, 0.0, 1.0 ) ).b );',
+            'vec4 sampledDiffuseColor = vec4( rc, baseTex.a );',
+            'diffuseColor *= sampledDiffuseColor;',
+            '#endif'
+          ].join('\n'));
+        };
+        mat.customProgramCacheKey=function(){ return 'photo-glass-refract'; };
+        var mesh=new THREE.Mesh(geo,mat); mesh.position.set(sx,y,sz);
+        var target = new THREE.Vector3(0, y, 0);
+        mesh.lookAt(target);
+        mesh.userData={index:idx,canvas:made.canvas};
+        wall.add(mesh); idx++;
+      }
+    }
+  }
+
+  // ===== 圆盘纹理（吊顶 / 地面） =====
+  function discTexture(kind){
+    var S=1024, c=document.createElement('canvas'); c.width=c.height=S; var g=c.getContext('2d');
+    var cx=S/2, cy=S/2;
+    var base=g.createRadialGradient(cx,cy,20,cx,cy,S/2);
+    if(kind==='ceiling'){ base.addColorStop(0,'#0b0f16'); base.addColorStop(0.72,'#0b1017'); base.addColorStop(1,'#12161f'); }
+    else { base.addColorStop(0,'#080b11'); base.addColorStop(0.62,'#0a0e15'); base.addColorStop(1,'#111827'); }
+    g.fillStyle=base; g.fillRect(0,0,S,S);
+    g.strokeStyle='rgba(255,255,255,.05)'; g.lineWidth=2;
+    for(var rr=64; rr<S/2-8; rr+=46){ g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.stroke(); }
+    g.strokeStyle='rgba(255,255,255,.032)';
+    for(var k=0;k<36;k++){ var a=k/36*Math.PI*2; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*S/2, cy+Math.sin(a)*S/2); g.stroke(); }
+    var col = kind==='ceiling' ? '255,217,168' : '111,160,255';
+    var glow=g.createRadialGradient(cx,cy,S*0.36,cx,cy,S*0.5);
+    glow.addColorStop(0,'rgba('+col+',0)'); glow.addColorStop(0.72,'rgba('+col+',0.12)'); glow.addColorStop(1,'rgba('+col+',0)');
+    g.fillStyle=glow; g.beginPath(); g.arc(cx,cy,S*0.5,0,Math.PI*2); g.fill();
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; t.anisotropy=4; return t;
+  }
+
+  // ===== 构建展厅（实墙 + 星空天幕 + 地面 + 线脚 + 微尘） =====
+  var dust=null;
+  var skyDome=null, twinkleStars=null, twinkleUniforms={ uTime:{ value:0 } };
+  var skyObjects=null, meteors=[], meteorTimer=1.6;
+  var moonSprite=null, moonGlowA=null, moonGlowB=null, moonBaseY=0;
+  var auroraDome=null, auroraUniforms={ uTime:{ value:0 } };
+  var galaxyTex=null;
+  var photoUniforms={ uTime:{ value:0 } };
+  function getGalaxy(){ if(!galaxyTex) galaxyTex=galaxyTexture(); return galaxyTex; }
+  function glassMat(op){
+    return new THREE.MeshPhysicalMaterial({ color:0xcfe8f0, metalness:0.0, roughness:0.08,
+      transparent:true, opacity:(op||0.38), clearcoat:1.0, clearcoatRoughness:0.06, side:THREE.DoubleSide });
+  }
+
+  // 程序化银河贴图：暗底 + 斜向银河 + 尘埃带 + 气辉 + 稀疏真实星点
+  function galaxyTexture(){
+    var W=2048, H=1024, c=document.createElement('canvas'); c.width=W; c.height=H;
+    var g=c.getContext('2d');
+    var bg=g.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,'#03050c'); bg.addColorStop(0.55,'#050912');
+    bg.addColorStop(0.86,'#071018'); bg.addColorStop(1,'#0a181a');
+    g.fillStyle=bg; g.fillRect(0,0,W,H);
+
+    // 地平线气辉
+    g.globalCompositeOperation='lighter';
+    var air=g.createLinearGradient(0,H*0.72,0,H);
+    air.addColorStop(0,'rgba(30,80,70,0)'); air.addColorStop(1,'rgba(45,110,92,0.12)');
+    g.fillStyle=air; g.fillRect(0,H*0.72,W,H*0.28);
+
+    // 银河主带
+    var ang=-0.26;
+    g.save(); g.translate(W*0.5,H*0.45); g.rotate(ang);
+    var band=g.createLinearGradient(0,-230,0,230);
+    band.addColorStop(0,'rgba(120,140,200,0)');
+    band.addColorStop(0.5,'rgba(150,168,225,0.16)');
+    band.addColorStop(1,'rgba(120,140,200,0)');
+    g.fillStyle=band; g.fillRect(-W*0.75,-230,W*1.5,460);
+
+    // 银心暖光
+    var core=g.createRadialGradient(-W*0.20,0,10,-W*0.20,0,360);
+    core.addColorStop(0,'rgba(255,224,180,0.34)');
+    core.addColorStop(0.45,'rgba(255,196,140,0.14)');
+    core.addColorStop(1,'rgba(255,180,120,0)');
+    g.fillStyle=core; g.beginPath(); g.arc(-W*0.20,0,360,0,Math.PI*2); g.fill();
+
+    // 氢发射区（品红）
+    for(var i=0;i<14;i++){
+      var hx=-W*0.30+Math.random()*W*0.8, hy=(Math.random()-0.5)*260;
+      var hr=30+Math.random()*90;
+      var hg=g.createRadialGradient(hx,hy,0,hx,hy,hr);
+      hg.addColorStop(0,'rgba(255,120,170,0.14)');
+      hg.addColorStop(1,'rgba(255,120,170,0)');
+      g.fillStyle=hg; g.beginPath(); g.arc(hx,hy,hr,0,Math.PI*2); g.fill();
+    }
+
+    // 带内密集细星
+    for(var j=0;j<1600;j++){
+      var bx=(Math.random()-0.5)*W*1.2;
+      var by=(Math.random()+Math.random()+Math.random()-1.5)*150;
+      var s=Math.random()*1.0+0.25;
+      g.fillStyle='rgba(235,240,255,'+(0.25+Math.random()*0.55)+')';
+      g.fillRect(bx,by,s,s);
+    }
+    g.restore();
+
+    // 尘埃带（暗裂隙）
+    g.save(); g.translate(W*0.5,H*0.45); g.rotate(ang);
+    g.globalCompositeOperation='source-over';
+    for(var k=0;k<55;k++){
+      var dx=(Math.random()-0.5)*W*1.1;
+      var dy=(Math.random()-0.5)*230;
+      var dw=40+Math.random()*240, dh=8+Math.random()*26;
+      var mx=Math.max(dw,dh);
+      var dg=g.createRadialGradient(0,0,0,0,0,mx);
+      dg.addColorStop(0,'rgba(3,4,8,0.55)');
+      dg.addColorStop(1,'rgba(3,4,8,0)');
+      g.save(); g.translate(dx,dy); g.rotate((Math.random()-0.5)*0.5); g.scale(dw/mx, dh/mx);
+      g.fillStyle=dg; g.beginPath(); g.arc(0,0,mx,0,Math.PI*2); g.fill(); g.restore();
+    }
+    g.restore();
+
+    // 全场稀疏星
+    for(var m=0;m<900;m++){
+      var sx=Math.random()*W, sy=Math.random()*H;
+      var rad=Math.random()*1.2+0.2;
+      var a=0.15+Math.random()*0.7;
+      var tint=Math.random();
+      if(tint>0.92) g.fillStyle='rgba(170,200,255,'+a+')';
+      else if(tint>0.85) g.fillStyle='rgba(255,215,180,'+a+')';
+      else g.fillStyle='rgba(240,244,255,'+a+')';
+      g.beginPath(); g.arc(sx,sy,rad,0,Math.PI*2); g.fill();
+    }
+
+    // 少量亮星
+    for(var n=0;n<26;n++){
+      var px=Math.random()*W, py=Math.random()*H, pr=1.4+Math.random()*1.6;
+      var gl=g.createRadialGradient(px,py,0,px,py,pr*5);
+      gl.addColorStop(0,'rgba(255,255,255,0.95)');
+      gl.addColorStop(0.35,'rgba(200,220,255,0.30)');
+      gl.addColorStop(1,'rgba(180,200,255,0)');
+      g.fillStyle=gl; g.beginPath(); g.arc(px,py,pr*5,0,Math.PI*2); g.fill();
+    }
+
+    g.globalCompositeOperation='source-over';
+    var t=new THREE.CanvasTexture(c);
+    t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping;
+    t.minFilter=THREE.LinearFilter;
+    return t;
+  }
+
+  // 闪烁星点
+  function buildTwinkleStars(){
+    var N=220;
+    var pos=new Float32Array(N*3), size=new Float32Array(N), phase=new Float32Array(N), speed=new Float32Array(N);
+    var domeR=R*1.3;
+    for(var i=0;i<N;i++){
+      var phi=Math.random()*Math.PI*2;
+      var cosT=Math.random();
+      var sinT=Math.sqrt(1-cosT*cosT);
+      var rr=domeR*(0.92+Math.random()*0.08);
+      pos[i*3]=Math.cos(phi)*sinT*rr;
+      pos[i*3+1]=CEIL_Y + cosT*rr*0.5;
+      pos[i*3+2]=Math.sin(phi)*sinT*rr;
+      size[i]=0.8+Math.random()*1.6;
+      phase[i]=Math.random()*Math.PI*2;
+      speed[i]=0.6+Math.random()*2.0;
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size,1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase,1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed,1));
+    var mat=new THREE.ShaderMaterial({
+      uniforms:{ uTime: twinkleUniforms.uTime },
+      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+      vertexShader:[
+        'attribute float aSize;','attribute float aPhase;','attribute float aSpeed;',
+        'uniform float uTime;','varying float vTw;',
+        'void main(){',
+        '  vTw = 0.45 + 0.55 * (0.5 + 0.5*sin(uTime*aSpeed + aPhase));',
+        '  vec4 mv = modelViewMatrix * vec4(position,1.0);',
+        '  gl_PointSize = aSize * (0.6 + 0.9*vTw) * (45.0 / max(1.0, -mv.z));',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader:[
+        'varying float vTw;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5;',
+        '  float r = length(d);',
+        '  if (r > 0.5) discard;',
+        '  float a = smoothstep(0.5, 0.0, r);',
+        '  gl_FragColor = vec4(vec3(1.0,0.97,0.95), a * vTw);',
+        '}'
+      ].join('\n')
+    });
+    twinkleStars=new THREE.Points(geo,mat);
+    twinkleStars.frustumCulled=false;
+    scene.add(twinkleStars);
+  }
+
+  // ===== 顶部星空穹顶（小宇宙） =====
+  function buildAurora(){
+    var geo=new THREE.SphereGeometry(R*1.5, 64, 32, 0, Math.PI*2, 0, Math.PI*0.5);
+    var mat=new THREE.ShaderMaterial({
+      uniforms: auroraUniforms,
+      transparent:true, depthWrite:false, side:THREE.BackSide, blending:THREE.AdditiveBlending,
+      vertexShader:[
+        'varying vec2 vUv;',
+        'void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+      ].join('\n'),
+      fragmentShader:[
+        'uniform float uTime;',
+        'varying vec2 vUv;',
+        'float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }',
+        'float noise(vec2 p){',
+        '  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
+        '  float a=hash(i), b=hash(i+vec2(1.0,0.0)), c=hash(i+vec2(0.0,1.0)), d=hash(i+vec2(1.0,1.0));',
+        '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);',
+        '}',
+        'float fbm(vec2 p){',
+        '  float v=0.0, a=0.5;',
+        '  for(int i=0;i<4;i++){ v += a*noise(p); p *= 2.02; a *= 0.5; }',
+        '  return v;',
+        '}',
+        'void main(){',
+        '  vec2 uv = vUv; float y = uv.y;',
+        '  float n1 = fbm(vec2(uv.x*5.0 + uTime*0.04, y*2.2 - uTime*0.02));',
+        '  float n2 = fbm(vec2(uv.x*11.0 - uTime*0.06, y*4.0 + uTime*0.03));',
+        '  float curtain = smoothstep(0.42, 0.85, n1*0.7 + n2*0.3);',
+        '  float band = smoothstep(0.05,0.45,y) * smoothstep(0.98,0.55,y);',
+        '  float pillar = 0.55 + 0.45*sin(uv.x*260.0 + fbm(vec2(uv.x*8.0, uTime*0.25))*18.0);',
+        '  float a = curtain * band * (0.5 + 0.5*pillar);',
+        '  vec3 green = vec3(0.15,1.0,0.55);',
+        '  vec3 teal  = vec3(0.15,0.85,0.95);',
+        '  vec3 purple= vec3(0.75,0.35,1.0);',
+        '  vec3 col = mix(green, teal, smoothstep(0.15,0.6,y));',
+        '  col = mix(col, purple, smoothstep(0.5,0.95,y)*0.8);',
+        '  col *= 0.8 + 0.3*sin(uTime*0.7 + uv.x*6.0);',
+        '  gl_FragColor = vec4(col, a*0.9);',
+        '}'
+      ].join('\n')
+    });
+    auroraDome=new THREE.Mesh(geo, mat);
+    auroraDome.scale.y=0.5;
+    auroraDome.position.y=CEIL_Y-0.12;
+    scene.add(auroraDome);
+  }
+
+  function moonTexture(){
+    var S=512, c=document.createElement('canvas'); c.width=c.height=S; var g=c.getContext('2d');
+    g.clearRect(0,0,S,S);
+    var cx=S/2, cy=S/2, R0=S*0.365;
+    // 本体：立体受光（左上亮、右下暗）
+    var base=g.createRadialGradient(cx-R0*0.45,cy-R0*0.5,R0*0.12,cx,cy,R0*1.06);
+    base.addColorStop(0,'#fffbf1'); base.addColorStop(0.5,'#f0e9d6');
+    base.addColorStop(0.8,'#cfc6b0'); base.addColorStop(1,'#938b79');
+    g.fillStyle=base; g.beginPath(); g.arc(cx,cy,R0,0,Math.PI*2); g.fill();
+    // 月海
+    for(var m=0;m<7;m++){
+      var ma=Math.random()*Math.PI*2, mr=Math.sqrt(Math.random())*R0*0.72;
+      var mx=cx+Math.cos(ma)*mr, my=cy+Math.sin(ma)*mr, mrad=R0*(0.18+Math.random()*0.16);
+      var mg=g.createRadialGradient(mx,my,0,mx,my,mrad);
+      mg.addColorStop(0,'rgba(105,103,95,0.38)'); mg.addColorStop(1,'rgba(105,103,95,0)');
+      g.fillStyle=mg; g.beginPath(); g.arc(mx,my,mrad,0,Math.PI*2); g.fill();
+    }
+    // 环形山（迎光边亮、背光边暗，有体积）
+    for(var i=0;i<52;i++){
+      var a=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random())*R0*0.94;
+      var px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr, cr=R0*(0.02+Math.random()*0.06);
+      var cg=g.createRadialGradient(px-cr*0.35,py-cr*0.35,cr*0.1,px,py,cr);
+      cg.addColorStop(0,'rgba(90,86,78,0.45)'); cg.addColorStop(0.75,'rgba(130,124,112,0.28)'); cg.addColorStop(1,'rgba(160,153,140,0)');
+      g.fillStyle=cg; g.beginPath(); g.arc(px,py,cr,0,Math.PI*2); g.fill();
+      g.strokeStyle='rgba(255,250,235,0.5)'; g.lineWidth=Math.max(1,cr*0.14);
+      g.beginPath(); g.arc(px,py,cr,Math.PI*1.05,Math.PI*1.85); g.stroke();
+      g.strokeStyle='rgba(40,42,52,0.4)';
+      g.beginPath(); g.arc(px,py,cr,Math.PI*0.05,Math.PI*0.85); g.stroke();
+    }
+    // 游戏感月相：偏移柔和暗圆形成弯月
+    g.globalCompositeOperation='source-atop';
+    var shadowCx=cx+R0*0.62, shadowR=R0*1.18;
+    var sh=g.createRadialGradient(shadowCx,cy,shadowR*0.35,shadowCx,cy,shadowR);
+    sh.addColorStop(0,'rgba(6,9,18,0.98)');
+    sh.addColorStop(0.72,'rgba(6,9,18,0.92)');
+    sh.addColorStop(1,'rgba(6,9,18,0)');
+    g.fillStyle=sh; g.beginPath(); g.arc(shadowCx,cy,shadowR,0,Math.PI*2); g.fill();
+    // 迎光边缘高光
+    var rim=g.createRadialGradient(cx,cy,R0*0.82,cx,cy,R0*1.0);
+    rim.addColorStop(0,'rgba(255,250,230,0)');
+    rim.addColorStop(0.8,'rgba(255,250,230,0.05)');
+    rim.addColorStop(1,'rgba(255,250,230,0.55)');
+    g.fillStyle=rim; g.beginPath(); g.arc(cx,cy,R0,0,Math.PI*2); g.fill();
+    g.globalCompositeOperation='source-over';
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  }
+
+  function planetTexture(){
+    var S=512, c=document.createElement('canvas'); c.width=c.height=S; var g=c.getContext('2d');
+    g.clearRect(0,0,S,S);
+    var cx=S/2, cy=S/2, R0=S*0.15;
+    // 外发光
+    var glow=g.createRadialGradient(cx,cy,R0*0.8,cx,cy,R0*2.4);
+    glow.addColorStop(0,'rgba(255,225,180,0.22)'); glow.addColorStop(1,'rgba(255,225,180,0)');
+    g.fillStyle=glow; g.beginPath(); g.arc(cx,cy,R0*2.4,0,Math.PI*2); g.fill();
+    // 后侧光环
+    function drawRings(){
+      g.save(); g.translate(cx,cy); g.rotate(-0.30);
+      for(var i=0;i<5;i++){
+        g.strokeStyle='rgba(226,208,176,'+(0.38-i*0.05)+')';
+        g.lineWidth=6+i*2;
+        g.beginPath(); g.ellipse(0,0,R0*(1.5+i*0.20),R0*(0.42+i*0.055),0,0,Math.PI*2); g.stroke();
+      }
+      g.restore();
+    }
+    drawRings();
+    // 行星本体
+    g.save(); g.beginPath(); g.arc(cx,cy,R0,0,Math.PI*2); g.clip();
+    var pg=g.createLinearGradient(0,cy-R0,0,cy+R0);
+    pg.addColorStop(0,'#ecd8ac'); pg.addColorStop(0.35,'#dcc28e'); pg.addColorStop(0.5,'#c9a970');
+    pg.addColorStop(0.7,'#d8be8c'); pg.addColorStop(1,'#b39660');
+    g.fillStyle=pg; g.fillRect(cx-R0,cy-R0,R0*2,R0*2);
+    for(var b=0;b<7;b++){
+      var by=cy-R0+(b/7)*R0*2;
+      g.fillStyle='rgba(120,95,60,'+(0.06+Math.random()*0.08)+')';
+      g.fillRect(cx-R0,by,R0*2,R0*0.10);
+    }
+    var sh=g.createRadialGradient(cx-R0*0.35,cy-R0*0.4,R0*0.1,cx+R0*0.2,cy+R0*0.2,R0*1.2);
+    sh.addColorStop(0,'rgba(255,250,235,0.30)'); sh.addColorStop(0.6,'rgba(255,250,235,0)'); sh.addColorStop(1,'rgba(0,0,0,0.35)');
+    g.fillStyle=sh; g.fillRect(cx-R0,cy-R0,R0*2,R0*2);
+    g.restore();
+    // 前侧半圈光环（压在本体上）
+    g.save(); g.translate(cx,cy); g.rotate(-0.30);
+    g.beginPath(); g.rect(-R0*3,0,R0*6,R0*3); g.clip();
+    for(var j=0;j<5;j++){
+      g.strokeStyle='rgba(226,208,176,'+(0.34-j*0.045)+')';
+      g.lineWidth=6+j*2;
+      g.beginPath(); g.ellipse(0,0,R0*(1.5+j*0.20),R0*(0.42+j*0.055),0,0,Math.PI*2); g.stroke();
+    }
+    g.restore();
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  }
+
+  function buildSkyObjects(){
+    skyObjects=new THREE.Group(); scene.add(skyObjects);
+    // 月亮（游戏化：大、立体、双层光晕）
+    moonSprite=new THREE.Sprite(new THREE.SpriteMaterial({ map:moonTexture(), transparent:true, depthWrite:false }));
+    moonSprite.scale.set(4.6,4.6,1);
+    moonBaseY=CEIL_Y+2.4; moonSprite.position.set(-6.8, moonBaseY, -10.5);
+    skyObjects.add(moonSprite);
+    moonGlowA=new THREE.Sprite(new THREE.SpriteMaterial({ map:radialTexture(0xffe6c4), transparent:true, opacity:0.6, blending:THREE.AdditiveBlending, depthWrite:false }));
+    moonGlowA.scale.set(9,9,1); moonGlowA.position.copy(moonSprite.position); skyObjects.add(moonGlowA);
+    moonGlowB=new THREE.Sprite(new THREE.SpriteMaterial({ map:radialTexture(0x9fb6ff), transparent:true, opacity:0.22, blending:THREE.AdditiveBlending, depthWrite:false }));
+    moonGlowB.scale.set(20,20,1); moonGlowB.position.copy(moonSprite.position); skyObjects.add(moonGlowB);
+
+    // 行星（带环）
+    var planet=new THREE.Sprite(new THREE.SpriteMaterial({ map:planetTexture(), transparent:true, depthWrite:false }));
+    planet.scale.set(3.6,3.6,1); planet.position.set(7.5, CEIL_Y+2.5, -11);
+    skyObjects.add(planet);
+    var planetGlow=new THREE.Sprite(new THREE.SpriteMaterial({ map:radialTexture(0xffd9a8), transparent:true, opacity:0.28, blending:THREE.AdditiveBlending, depthWrite:false }));
+    planetGlow.scale.set(7,7,1); planetGlow.position.copy(planet.position); skyObjects.add(planetGlow);
+  }
+
+  // 流星
+  function meteorTexture(){
+    var W=256,H=64,c=document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
+    g.clearRect(0,0,W,H);
+    var grad=g.createLinearGradient(0,0,W,0);
+    grad.addColorStop(0,'rgba(255,255,255,0)');
+    grad.addColorStop(0.7,'rgba(205,220,255,0.45)');
+    grad.addColorStop(1,'rgba(255,255,255,1)');
+    g.fillStyle=grad; g.fillRect(0,H*0.38,W,H*0.24);
+    var hg=g.createRadialGradient(W-10,H/2,0,W-10,H/2,10);
+    hg.addColorStop(0,'rgba(255,255,255,1)'); hg.addColorStop(1,'rgba(180,210,255,0)');
+    g.fillStyle=hg; g.beginPath(); g.arc(W-10,H/2,10,0,Math.PI*2); g.fill();
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  }
+
+  function buildMeteors(){
+    var tex=meteorTexture();
+    for(var i=0;i<4;i++){
+      var mat=new THREE.SpriteMaterial({ map:tex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false });
+      var sp=new THREE.Sprite(mat);
+      sp.scale.set(6,0.7,1); sp.visible=false; scene.add(sp);
+      meteors.push({ sp:sp, active:false, life:0, dur:1, dir:new THREE.Vector3(), speed:20 });
+    }
+  }
+
+  function spawnMeteor(){
+    for(var i=0;i<meteors.length;i++){
+      var m=meteors[i]; if(m.active) continue;
+      m.active=true; m.life=0; m.dur=0.9+Math.random()*0.9; m.speed=16+Math.random()*12;
+      m.sp.position.set(-13+Math.random()*26, CEIL_Y+7+Math.random()*6, -10-Math.random()*8);
+      m.dir.set(0.5+Math.random()*0.9, -0.8-Math.random()*0.7, (Math.random()-0.5)*0.3).normalize();
+      m.sp.material.opacity=0; m.sp.visible=true;
+      m.sp.material.rotation = -0.45 - Math.random()*0.4;
+      return;
+    }
+  }
+
+  function updateMeteors(dt){
+    meteorTimer -= dt;
+    if(meteorTimer<=0){ meteorTimer=2.2+Math.random()*4.5; spawnMeteor(); }
+    for(var i=0;i<meteors.length;i++){
+      var m=meteors[i]; if(!m.active) continue;
+      m.life+=dt;
+      var t=m.life/m.dur;
+      if(t>=1){ m.active=false; m.sp.visible=false; m.sp.material.opacity=0; continue; }
+      m.sp.position.addScaledVector(m.dir, m.speed*dt);
+      m.sp.material.opacity = Math.sin(Math.min(1,t)*Math.PI)*0.9;
+    }
+  }
+
+  function buildCeiling(){
+    // 墙顶收边圆环（天窗边框）
+    var rim=new THREE.Mesh(
+      new THREE.TorusGeometry(R+0.28, 0.16, 12, 160),
+      glassMat(0.45)
+    );
+    rim.rotation.x=Math.PI/2; rim.position.y=CEIL_Y-0.05; room.add(rim);
+
+    // 星空半球穹顶
+    var skyGeo=new THREE.SphereGeometry(R*1.6, 64, 32, 0, Math.PI*2, 0, Math.PI*0.5);
+    var skyMat=new THREE.MeshBasicMaterial({ map:galaxyTexture(), side:THREE.BackSide, depthWrite:false });
+    skyDome=new THREE.Mesh(skyGeo, skyMat);
+    skyDome.scale.y=0.5;
+    skyDome.position.y=CEIL_Y-0.12;
+    scene.add(skyDome);
+
+    buildSkyObjects();
+    buildAurora();
+    buildMeteors();
+    buildTwinkleStars();
+  }
+
+  function buildRoom(){
+    // 照片背后的实体圆墙：填补照片之间与上下的空隙，让照片“挂在墙上”
+    var backWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(R+0.28, R+0.28, (CEIL_Y-FLOOR_Y), 160, 1, true),
+      new THREE.MeshBasicMaterial({ map:getGalaxy(), side:THREE.BackSide, color:0x5a657a })
+    );
+    backWall.position.y = (CEIL_Y+FLOOR_Y)/2;
+    room.add(backWall);
+
+    // 顶部线脚 + 底部线脚
+    var crown = new THREE.Mesh(
+      new THREE.TorusGeometry(R+0.28, 0.20, 12, 160),
+      glassMat(0.4)
+    );
+    crown.rotation.x = Math.PI/2; crown.position.y = TOP_Y + 1.15; room.add(crown);
+
+    var baseMold = new THREE.Mesh(
+      new THREE.TorusGeometry(R+0.28, 0.20, 12, 160),
+      glassMat(0.4)
+    );
+    baseMold.rotation.x = Math.PI/2; baseMold.position.y = BOT_Y - 1.15; room.add(baseMold);
+
+    // 吊顶（叠级 + 中心天窗 + 放射梁 + 灯槽，见 buildCeiling）
+    buildCeiling();
+
+    // 地面：真实镜面倒影（Reflector）+ 叠一层同心环/冷光池（手机端降分辨率以兼顾性能）
+    if (THREE.Reflector) {
+      var reflSize = IS_MOBILE ? 512 : 1024;
+      var reflector = new THREE.Reflector(
+        new THREE.CircleGeometry(R+0.3, 120),
+        { clipBias: 0.003, textureWidth: reflSize, textureHeight: reflSize, color: 0x9aa2b0 }
+      );
+      reflector.rotation.x = -Math.PI/2;
+      reflector.position.y = FLOOR_Y;
+      room.add(reflector);
+
+      // 半透明地面纹理叠在倒影上：保留同心环与冷光池
+      var floorOverlay = new THREE.Mesh(
+        new THREE.CircleGeometry(R+0.3, 120),
+        new THREE.MeshBasicMaterial({ map: discTexture('floor'), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
+      );
+      floorOverlay.rotation.x = -Math.PI/2;
+      floorOverlay.position.y = FLOOR_Y + 0.02;
+      room.add(floorOverlay);
+    } else {
+      // 兜底：无 Reflector 时用贴图地面
+      var floor = new THREE.Mesh(
+        new THREE.CircleGeometry(R+0.3, 120),
+        new THREE.MeshBasicMaterial({ map: discTexture('floor'), side: THREE.DoubleSide })
+      );
+      floor.rotation.x = -Math.PI/2; floor.position.y = FLOOR_Y; room.add(floor);
+    }
+
+    // 空气微尘
+    var N=IS_MOBILE?140:420, arr=new Float32Array(N*3);
+    for(var i=0;i<N;i++){
+      var ang=Math.random()*Math.PI*2, rad=Math.random()*R*0.95;
+      arr[i*3]=Math.cos(ang)*rad;
+      arr[i*3+1]=BOT_Y + Math.random()*(TOP_Y-BOT_Y);
+      arr[i*3+2]=Math.sin(ang)*rad;
+    }
+    var geo=new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr,3));
+    var mat=new THREE.PointsMaterial({ color:0xcdd8ea, size:0.055, transparent:true, opacity:0.32, sizeAttenuation:true, depthWrite:false });
+    dust=new THREE.Points(geo,mat); room.add(dust);
+  }
+
+  // ===== 桃花花瓣：分层景深 + 指针阵风 =====
+  var petalLayers = [], petalDummy = new THREE.Object3D(), petalT = 0;
+  var petalUniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0,0) } };
+  var poi = { px: null, py: null, gx: 0, gz: 0 };
+
+  // 用缩放往返实现可靠模糊（不依赖 ctx.filter，兼容性好）
+  function blurCanvas(src, factor){
+    var sw = Math.max(8, Math.round(src.width * factor));
+    var sh = Math.max(8, Math.round(src.height * factor));
+    var small = document.createElement('canvas'); small.width = sw; small.height = sh;
+    var sg = small.getContext('2d'); sg.imageSmoothingEnabled = true;
+    sg.drawImage(src, 0, 0, sw, sh);
+    var out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+    var og = out.getContext('2d'); og.imageSmoothingEnabled = true;
+    og.drawImage(small, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  function petalTexture(blurFactor){
+    var S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+    var g = c.getContext('2d'); g.clearRect(0,0,S,S);
+    g.save(); g.translate(S/2, S/2);
+    var grd = g.createLinearGradient(0, S*0.46, 0, -S*0.46);
+    grd.addColorStop(0, '#ff5f96');   // 根部深粉
+    grd.addColorStop(0.5, '#ff9dc4');
+    grd.addColorStop(1, '#ffdceb');   // 尖端浅粉
+    g.fillStyle = grd;
+    g.shadowColor = 'rgba(255,140,185,0.7)';   // 外缘柔化
+    g.shadowBlur = 6;
+    g.beginPath();
+    g.moveTo(0, S*0.46);
+    g.bezierCurveTo(S*0.32, S*0.34, S*0.36, -S*0.06, S*0.16, -S*0.44);
+    g.bezierCurveTo(S*0.09, -S*0.50, -S*0.09, -S*0.50, -S*0.16, -S*0.44);
+    g.bezierCurveTo(-S*0.36, -S*0.06, -S*0.32, S*0.34, 0, S*0.46);
+    g.closePath(); g.fill();
+    g.shadowBlur = 0;
+    // 顶端小凹口（桃花花瓣）
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.arc(0, -S*0.45, S*0.075, 0, Math.PI*2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    // 淡叶脉
+    g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, -S*0.30); g.lineTo(0, S*0.34); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-S*0.15, -S*0.12); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(S*0.15, -S*0.12); g.stroke();
+    // 高光（仅限花瓣内部）
+    g.globalCompositeOperation = 'source-atop';
+    var hi = g.createRadialGradient(-S*0.06, -S*0.10, 1, -S*0.06, -S*0.10, S*0.28);
+    hi.addColorStop(0, 'rgba(255,255,255,0.28)'); hi.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = hi; g.beginPath(); g.arc(-S*0.06,-S*0.10,S*0.28,0,Math.PI*2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.restore();
+    var outCanvas = c;
+    if (blurFactor && blurFactor < 1) outCanvas = blurCanvas(c, blurFactor);
+    var t = new THREE.CanvasTexture(outCanvas); t.minFilter = THREE.LinearFilter; return t;
+  }
+
+  // 有弧度的花瓣几何：轻微内凹 + 纵向卷曲，受光时更像真实花瓣
+  function makePetalGeometry(){
+    var geo = new THREE.PlaneGeometry(0.26, 0.26, 6, 6);
+    var p = geo.attributes.position;
+    for (var i = 0; i < p.count; i++){
+      var x = p.getX(i), y = p.getY(i);
+      var z = -5.5 * x * x + 1.6 * y * y + 0.5 * x * y;
+      p.setZ(i, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  var PETAL_TINTS = [0xfff2f7, 0xffe2ee, 0xffd0e3, 0xffbfd8, 0xffa9c9];
+
+  function pushPetal(data, rMin, rMax){
+    var rad = R * (rMin + Math.random() * (rMax - rMin));
+    var ang = Math.random() * Math.PI * 2;
+    data.push({
+      bx: Math.cos(ang) * rad,
+      bz: Math.sin(ang) * rad,
+      y: FLOOR_Y + 0.2 + Math.random() * (CEIL_Y - FLOOR_Y - 0.4),
+      vy: 0.18 + Math.random() * 0.32,          // 慢速下降
+      amp: 0.12 + Math.random() * 0.26,          // 摆幅
+      freq: 0.6 + Math.random() * 0.9,
+      phase: Math.random() * Math.PI * 2,
+      drift: 0.5 + Math.random() * 0.9,          // 风敏感度
+      rx: Math.random() * Math.PI, ry: Math.random() * Math.PI, rz: Math.random() * Math.PI,
+      sx: (Math.random() - 0.5) * 0.5, sy: (Math.random() - 0.5) * 0.5, sz: (Math.random() - 0.5) * 0.5,
+      flip: Math.random() * Math.PI * 2,
+      flipSpeed: 0.5 + Math.random() * 1.4,
+      sc: 0.65 + Math.random() * 0.9
+    });
+  }
+
+  function addPetalLayer(count, blurFactor, rMin, rMax, sizeBonus, opacity, speedMul){
+    var geo = makePetalGeometry();
+    var mat = new THREE.MeshStandardMaterial({
+      map: petalTexture(blurFactor), transparent: true, alphaTest: 0.02,
+      side: THREE.DoubleSide, depthWrite: false,
+      roughness: 0.82, metalness: 0.0,
+      emissive: 0x3a0f22, emissiveIntensity: 0.55, opacity: opacity
+    });
+
+    var data = [];
+    var phases = new Float32Array(count), bends = new Float32Array(count), speeds = new Float32Array(count);
+    for (var i = 0; i < count; i++){
+      pushPetal(data, rMin, rMax);
+      data[i].sc *= sizeBonus;
+      data[i].vy *= speedMul;
+      phases[i] = data[i].phase;
+      bends[i] = 0.018 + Math.random() * 0.030;
+      speeds[i] = 0.6 + Math.random() * 1.2;
+    }
+    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+    geo.setAttribute('aBend', new THREE.InstancedBufferAttribute(bends, 1));
+    geo.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(speeds, 1));
+
+    // ===== 自定义 GLSL：风场顶点弯曲 + 次表面透光 + 边缘侵蚀 + 柔和高光 =====
+    mat.onBeforeCompile = function(shader){
+      shader.uniforms.uTime = petalUniforms.uTime;
+      shader.uniforms.uWind = petalUniforms.uWind;
+
+      shader.vertexShader = 'uniform float uTime;\nuniform vec2 uWind;\nattribute float aPhase;\nattribute float aBend;\nattribute float aSpeed;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', [
+        'vec3 transformed = vec3( position );',
+        'float bp = clamp((position.y + 0.13) / 0.26, 0.0, 1.0);',
+        'float tt = uTime * aSpeed + aPhase;',
+        'transformed.z += sin(tt * 2.0 + bp * 3.2) * aBend * bp * bp;',
+        'transformed.z += uWind.x * 0.06 * bp + sin(uTime * 7.0 + aPhase * 9.0 + position.x * 40.0) * 0.0035;',
+        'transformed.x += sin(tt * 1.3) * aBend * 0.5 * bp;'
+      ].join('\n'));
+
+      shader.fragmentShader = 'uniform float uTime;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
+        'vec3 Vv = normalize( vViewPosition );',
+        '#ifndef FLAT_SHADED',
+        'vec3 Nn = normalize( vNormal );',
+        '#else',
+        'vec3 Nn = normalize( vec3( 0.0, 0.0, 1.0 ) );',
+        '#endif',
+        'float back = pow( max( 0.0, dot( -Nn, Vv ) ), 2.0 );',
+        'float rim = pow( 1.0 - abs( dot( Nn, Vv ) ), 2.5 );',
+        'float nz = fract( sin( dot( vUv * vec2( 91.7, 47.3 ) + uTime * 0.02, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );',
+        'float a = diffuseColor.a * ( 0.88 + 0.12 * nz );',
+        'vec3 add = vec3( 1.0, 0.58, 0.70 ) * ( back * 0.26 + rim * 0.20 );',
+        'vec3 sheen = vec3( 1.0, 0.85, 0.90 ) * pow( max( 0.0, dot( Nn, normalize( Vv + vec3( 0.0, 1.0, 0.2 ) ) ) ), 24.0 ) * 0.12;',
+        'gl_FragColor = vec4( outgoingLight + add + sheen, a );'
+      ].join('\n'));
+    };
+    mat.customProgramCacheKey = function(){ return 'petal-sss'; };
+
+    var mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    for (var j = 0; j < count; j++){
+      mesh.setColorAt(j, new THREE.Color(PETAL_TINTS[(Math.random() * PETAL_TINTS.length) | 0]));
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
+    petalLayers.push({ mesh: mesh, data: data });
+  }
+
+  function buildPetals(){
+    if(IS_MOBILE){
+      addPetalLayer(36, 1.0, 0.24, 0.52, 1.18, 1.0, 1.05);
+      addPetalLayer(48, 0.55, 0.50, 0.78, 1.0, 0.9, 1.0);
+      addPetalLayer(56, 0.30, 0.76, 0.97, 0.88, 0.72, 0.9);
+      return;
+    }
+    // 近景：清晰、偏大（焦点附近）
+    addPetalLayer(80, 1.0, 0.24, 0.52, 1.18, 1.0, 1.05);
+    // 中景：轻微虚化
+    addPetalLayer(110, 0.55, 0.50, 0.78, 1.0, 0.9, 1.0);
+    // 远景：明显虚化、偏小偏淡（景深外）
+    addPetalLayer(130, 0.30, 0.76, 0.97, 0.88, 0.72, 0.9);
+  }
+
+  function buildGroundPetals(){
+    var count=IS_MOBILE?60:150;
+    var geo=new THREE.PlaneGeometry(0.55,0.55);
+    var mat=new THREE.MeshBasicMaterial({ map:petalTexture(1.0), transparent:true, alphaTest:0.05, side:THREE.DoubleSide, depthWrite:false });
+    var mesh=new THREE.InstancedMesh(geo,mat,count);
+    var dummy=new THREE.Object3D();
+    var cols=[new THREE.Color(0xff8fb8), new THREE.Color(0xffb0cf), new THREE.Color(0xff75a8)];
+    for(var i=0;i<count;i++){
+      var ang=Math.random()*Math.PI*2, rad=Math.sqrt(Math.random())*R*0.95;
+      dummy.position.set(Math.cos(ang)*rad, FLOOR_Y+0.06, Math.sin(ang)*rad);
+      dummy.rotation.set(-Math.PI/2, 0, Math.random()*Math.PI*2);
+      var s=0.5+Math.random()*0.9;
+      dummy.scale.set(s,s,s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, cols[(Math.random()*3)|0]);
+    }
+    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+    scene.add(mesh);
+  }
+
+  function updatePetalLayer(layer, dt, windX, windZ){
+    var data = layer.data, mesh = layer.mesh;
+    for (var i = 0; i < data.length; i++){
+      var d = data[i];
+      d.flip += d.flipSpeed * dt;
+      var face = Math.abs(Math.cos(d.flip));   // 1=面朝下(慢), 0=侧翻(快)
+      var edge = 1 - face;
+      // 朝向相关下降速度：面朝下阻力大落得慢，侧翻时快
+      d.y -= d.vy * (0.45 + 1.15 * edge) * dt;
+      if (d.y < FLOOR_Y + 0.1){
+        d.y = CEIL_Y - 0.05;
+        var rad2 = R * (0.24 + Math.random() * 0.73);
+        var ang2 = Math.random() * Math.PI * 2;
+        d.bx = Math.cos(ang2) * rad2; d.bz = Math.sin(ang2) * rad2;
+        d.phase = Math.random() * Math.PI * 2;
+        d.flip = Math.random() * Math.PI * 2;
+        d.vy = 0.18 + Math.random() * 0.32;
+      }
+      d.rx += d.sx * dt; d.ry += d.sy * dt; d.rz += d.sz * dt;
+      var sway = Math.sin(petalT * d.freq + d.phase);
+      var x = d.bx + sway * d.amp + windX * d.drift + Math.sin(petalT * 0.2 + d.phase * 0.6) * 0.10;
+      var z = d.bz + Math.cos(petalT * d.freq * 0.9 + d.phase) * d.amp * 0.85 + windZ * d.drift + Math.cos(petalT * 0.17 + d.phase * 0.6) * 0.10;
+      var wScale = 0.20 + 0.80 * face;
+      var hScale = 0.62 + 0.38 * Math.abs(Math.sin(d.flip));
+      var grow = Math.min(1, (CEIL_Y - d.y) / 1.4);
+      petalDummy.position.set(x, d.y, z);
+      petalDummy.rotation.set(d.rx, d.ry, d.rz);
+      petalDummy.scale.set(d.sc * wScale * grow, d.sc * hScale * grow, d.sc * (0.7 + 0.3 * face) * grow);
+      petalDummy.updateMatrix();
+      mesh.setMatrixAt(i, petalDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function updatePetals(dt){
+    if (!petalLayers.length) return;
+    petalT += dt;
+    // 自然风场
+    var windX = (Math.sin(petalT * 0.12) + 0.6 * Math.sin(petalT * 0.29 + 1.1)) * 0.55;
+    var windZ = (Math.cos(petalT * 0.10) + 0.6 * Math.sin(petalT * 0.24 + 0.6)) * 0.55;
+    // 指针阵风（快速衰减）
+    var gustScale = Math.exp(-dt * 3.0);
+    var gx = poi.gx, gz = poi.gz;
+    poi.gx *= gustScale; poi.gz *= gustScale;
+    windX += Math.max(-3, Math.min(3, gx));
+    windZ += Math.max(-3, Math.min(3, gz));
+    petalUniforms.uTime.value = petalT;
+    photoUniforms.uTime.value = petalT;
+    petalUniforms.uWind.value.set(windX, windZ);
+    for (var l = 0; l < petalLayers.length; l++) updatePetalLayer(petalLayers[l], dt, windX, windZ);
+  }
+
+  // ===== 灯光辅助 =====
+  function radialTexture(hex){
+    var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
+    var col=new THREE.Color(hex), r=Math.round(col.r*255), gr=Math.round(col.g*255), b=Math.round(col.b*255);
+    var grad=g.createRadialGradient(128,128,4,128,128,128);
+    grad.addColorStop(0,'rgba('+r+','+gr+','+b+',0.85)');
+    grad.addColorStop(0.5,'rgba('+r+','+gr+','+b+',0.22)');
+    grad.addColorStop(1,'rgba('+r+','+gr+','+b+',0)');
+    g.fillStyle=grad; g.fillRect(0,0,256,256);
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  }
+
+  function buildLighting(){
+    scene.add(new THREE.AmbientLight(0x2a3550, 0.26));
+    scene.add(new THREE.HemisphereLight(0x9fb6d8, 0x070a10, 0.16));
+
+    // ---------- 顶部：暖白灯槽 + 下照 ----------
+    var topGlow=new THREE.Mesh(new THREE.TorusGeometry(R*0.99,0.34,10,140),
+      new THREE.MeshBasicMaterial({color:0xffd9a8,transparent:true,opacity:0.12,blending:THREE.AdditiveBlending,depthWrite:false}));
+    topGlow.rotation.x=Math.PI/2; topGlow.position.y=TOP_Y+0.55;
+    var topCore=new THREE.Mesh(new THREE.TorusGeometry(R*0.99,0.11,10,140),
+      new THREE.MeshBasicMaterial({color:0xffe6c4}));
+    topCore.rotation.x=Math.PI/2; topCore.position.y=TOP_Y+0.55;
+    topGroup.add(topGlow, topCore);
+
+    for(var t=0;t<3;t++){
+      var a=(t/3)*Math.PI*2, lx=Math.sin(a)*R*0.55, lz=Math.cos(a)*R*0.55;
+      var pl=new THREE.PointLight(0xffd9a8,0.5,42,1.3); pl.position.set(lx,TOP_Y+0.2,lz); topGroup.add(pl);
+      var beam=new THREE.Mesh(new THREE.ConeGeometry(2.0,WALL_H*0.9,22,1,true),
+        new THREE.MeshBasicMaterial({color:0xffd9a8,transparent:true,opacity:0.026,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+      beam.position.set(lx,TOP_Y-WALL_H*0.45,lz); topGroup.add(beam);
+    }
+
+    // ---------- 底部：冷蓝灯带 + 上照 ----------
+    var botGlow=new THREE.Mesh(new THREE.TorusGeometry(R*0.99,0.34,10,140),
+      new THREE.MeshBasicMaterial({color:0x6fa0ff,transparent:true,opacity:0.12,blending:THREE.AdditiveBlending,depthWrite:false}));
+    botGlow.rotation.x=Math.PI/2; botGlow.position.y=BOT_Y-0.55;
+    var botCore=new THREE.Mesh(new THREE.TorusGeometry(R*0.99,0.11,10,140),
+      new THREE.MeshBasicMaterial({color:0xbcd4ff}));
+    botCore.rotation.x=Math.PI/2; botCore.position.y=BOT_Y-0.55;
+    botGroup.add(botGlow, botCore);
+
+    for(var b=0;b<3;b++){
+      var ab=(b/3)*Math.PI*2+Math.PI/3, bx=Math.sin(ab)*R*0.55, bz=Math.cos(ab)*R*0.55;
+      var pbl=new THREE.PointLight(0x6fa0ff,0.4,42,1.3); pbl.position.set(bx,BOT_Y-0.2,bz); botGroup.add(pbl);
+      var beam2=new THREE.Mesh(new THREE.ConeGeometry(2.0,WALL_H*0.8,22,1,true),
+        new THREE.MeshBasicMaterial({color:0x6fa0ff,transparent:true,opacity:0.022,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+      beam2.rotation.x=Math.PI; beam2.position.set(bx,BOT_Y+WALL_H*0.4,bz); botGroup.add(beam2);
+    }
+  }
+
+  // ===== 相机 =====
+  function applyCamera(){
+    // 视角固定在圆心
+    camera.position.set(0,0,0);
+    camera.rotation.set(state.pitch,0,0);
+    camera.fov=74;
+    camera.updateProjectionMatrix();
+  }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+  // ===== 交互 =====
+  var lastX=0,lastY=0;
+  function onDown(e){ state.dragging=true; state.moved=0; lastX=e.clientX; lastY=e.clientY; canvas.classList.add('dragging'); }
+  function onMove(e){
+    if(!state.dragging) return;
+    var dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    state.moved+=Math.abs(dx)+Math.abs(dy);
+    state.vx=dx*0.0042; wall.rotation.y+=state.vx;
+    state.pitch=clamp(state.pitch-dy*0.0028,-1.05,1.05); applyCamera();
+  }
+  function onUp(e){ if(!state.dragging) return; state.dragging=false; canvas.classList.remove('dragging'); if(state.moved<6) tryPick(e); }
+
+  var raycaster=new THREE.Raycaster(), ndc=new THREE.Vector2();
+  var pbEl=document.getElementById('pb'), pbBackdrop=document.getElementById('pbBackdrop');
+  var pbImg=document.getElementById('pbImg'), pbVideo=document.getElementById('pbVideo'), pbFlash=document.getElementById('pbFlash');
+  var pbRing=document.getElementById('pbRing'), pbShine=document.getElementById('pbShine');
+  var pbParticles=document.getElementById('pbParticles'), pbClose=document.getElementById('pbClose');
+  var curRect=null, isOpen=false;
+
+  function projectRect(mesh){
+    var w=mesh.geometry.parameters.width, h=mesh.geometry.parameters.height;
+    var pts=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
+    var v=new THREE.Vector3(), minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
+    for(var i=0;i<4;i++){
+      v.set(pts[i][0], pts[i][1], 0); mesh.localToWorld(v); v.project(camera);
+      var sx=(v.x*0.5+0.5)*window.innerWidth, sy=(-v.y*0.5+0.5)*window.innerHeight;
+      if(sx<minX)minX=sx; if(sx>maxX)maxX=sx; if(sy<minY)minY=sy; if(sy>maxY)maxY=sy;
+    }
+    return { x:minX, y:minY, w:Math.max(10,maxX-minX), h:Math.max(10,maxY-minY) };
+  }
+
+  function burst(cx, cy){
+    var cols=['#ffd3e2','#ffb6cd','#ffe9c9','#cfe1ff','#ff9fbf'];
+    for(var i=0;i<26;i++){
+      var p=document.createElement('div'); p.className='pb-particle';
+      var size=4+Math.random()*9;
+      p.style.width=size+'px'; p.style.height=size+'px';
+      p.style.left=(cx-size/2)+'px'; p.style.top=(cy-size/2)+'px';
+      p.style.background=cols[(Math.random()*cols.length)|0];
+      p.style.borderRadius = Math.random()<0.5 ? '50%' : '60% 60% 60% 0';
+      p.style.boxShadow='0 0 10px rgba(255,200,220,.6)';
+      var ang=Math.random()*Math.PI*2, dist=70+Math.random()*260;
+      var tx=Math.cos(ang)*dist, ty=Math.sin(ang)*dist-50;
+      p.animate([
+        {transform:'translate(0,0) scale(.4) rotate(0deg)', opacity:0},
+        {opacity:1, offset:0.12},
+        {transform:'translate('+tx+'px,'+ty+'px) scale('+(0.2+Math.random()*0.5)+') rotate('+((Math.random()*720-360)|0)+'deg)', opacity:0}
+      ], {duration:900+Math.random()*600, easing:'cubic-bezier(.15,.7,.25,1)'});
+      pbParticles.appendChild(p);
+      (function(el){ setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 1600); })(p);
+    }
+  }
+
+  function ringPulse(cx, cy, r0, maxScale, delay){
+    var r=document.createElement('div'); r.className='pb-ring';
+    r.style.left=(cx-r0)+'px'; r.style.top=(cy-r0)+'px';
+    r.style.width=(r0*2)+'px'; r.style.height=(r0*2)+'px';
+    pbEl.appendChild(r);
+    setTimeout(function(){
+      r.animate([
+        {opacity:0.9, transform:'scale(1)'},
+        {opacity:0, transform:'scale('+maxScale+')'}
+      ], {duration:820, easing:'cubic-bezier(.2,.7,.3,1)'});
+    }, delay);
+    setTimeout(function(){ if(r.parentNode) r.parentNode.removeChild(r); }, delay+900);
+  }
+
+  var petalFx=document.getElementById('petalFx'), petalCtx=petalFx.getContext('2d');
+  var fxParticles=[], fxRAF=0, fxStart=0;
+
+  function fxResize(){
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    petalFx.width=Math.floor(window.innerWidth*dpr);
+    petalFx.height=Math.floor(window.innerHeight*dpr);
+    petalFx.style.width=window.innerWidth+'px';
+    petalFx.style.height=window.innerHeight+'px';
+    petalCtx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function easeOutCubic(t){ return 1-Math.pow(1-t,3); }
+  function easeInOutCubic(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+  function lerp(a,b,t){ return a+(b-a)*t; }
+  function drawPetal(ctx,x,y,size,color,hi,rot,squash){
+    ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.scale(1,squash);
+    // 花瓣主体：水滴形 + 顶端缺口
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(0,size);
+    ctx.bezierCurveTo(size*0.92, size*0.42, size*0.78, -size*0.78, size*0.20, -size*0.95);
+    ctx.quadraticCurveTo(0, -size*0.66, -size*0.20, -size*0.95);
+    ctx.bezierCurveTo(-size*0.78, -size*0.78, -size*0.92, size*0.42, 0, size);
+    ctx.closePath(); ctx.fill();
+    // 内侧高光
+    ctx.globalAlpha *= 0.5;
+    ctx.fillStyle=hi;
+    ctx.beginPath();
+    ctx.ellipse(-size*0.12, -size*0.22, size*0.32, size*0.48, -0.35, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function drawGrain(ctx,x,y,r,color){
+    ctx.fillStyle=color;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+
+  function getTileSource(mesh){
+    var m=mesh.userData.media;
+    if(m){
+      // 图片用原图；视频用海报帧（m.img），都没有才退回占位
+      var el = (m.type==='image') ? m.img : (m.img || m.video);
+      if(el){
+        var iw, ih;
+        if(m.type==='image'){ iw=el.naturalWidth||el.width||0; ih=el.naturalHeight||el.height||0; }
+        else { iw=el.videoWidth||el.naturalWidth||el.width||0; ih=el.videoHeight||el.naturalHeight||el.height||0; }
+        if(iw>0 && ih>0){
+          var maxDim=512, f=Math.min(maxDim/iw, maxDim/ih);
+          var W=Math.max(2,Math.round(iw*f)), H=Math.max(2,Math.round(ih*f));
+          var c=document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
+          g.fillStyle='#0a0d12'; g.fillRect(0,0,W,H);
+          try { g.drawImage(el,0,0,W,H); } catch(e){}
+          return c;
+        }
+      }
+    }
+    return mesh.userData.canvas;
+  }
+
+  var fxFinalEl=null, fxIsVideo=false;
+  function openPhoto(mesh){
+    if(isOpen) return; isOpen=true;
+    pauseWallVideos();
+    var rect=projectRect(mesh); curRect=rect;
+    var media=mesh.userData.media;
+    var cv=getTileSource(mesh);
+    var fallbackUrl=cv.toDataURL('image/png');
+    var srcW=cv.width, srcH=cv.height, aspect=srcW/srcH;
+    var isVideo=!!(media && media.type==='video');
+    if(media){
+      if(media.type==='image' && media.img){
+        aspect=(media.img.naturalWidth||media.img.width)/(media.img.naturalHeight||media.img.height)||aspect;
+      } else if(isVideo){
+        var pv=media.img; // 海报帧
+        if(pv && pv.naturalWidth && pv.naturalHeight){ aspect=pv.naturalWidth/pv.naturalHeight; }
+        else if(media.video && media.video.videoWidth){ aspect=media.video.videoWidth/media.video.videoHeight; }
+      }
+    }
+    var vw=window.innerWidth, vh=window.innerHeight;
+    var maxW=vw*0.80, maxH=vh*0.86;
+    var finalW=Math.min(maxW, maxH*aspect), finalH=finalW/aspect;
+    var fx=(vw-finalW)/2, fy=(vh-finalH)/2;
+
+    // 粒子采样（缩略即可）
+    var tmp=document.createElement('canvas'); tmp.width=srcW; tmp.height=srcH;
+    var tctx=tmp.getContext('2d'); tctx.drawImage(cv,0,0);
+    var imgData=null;
+    try { imgData=tctx.getImageData(0,0,srcW,srcH).data; } catch(err){ imgData=null; }
+
+    fxResize();
+    petalFx.style.display='block'; petalFx.style.opacity='1'; petalFx.style.transition='';
+    petalCtx.clearRect(0,0,vw,vh);
+
+    function placeMe(el){
+      el.style.width=finalW+'px'; el.style.height=finalH+'px';
+      el.style.left=fx+'px'; el.style.top=fy+'px';
+      el.style.transform='none';
+    }
+
+    // 先清空两种最终元素
+    pbImg.style.transition='none'; pbImg.style.opacity='0'; pbImg.src='';
+    try{ pbVideo.pause(); }catch(e){}
+    pbVideo.style.transition='opacity .4s ease'; pbVideo.style.opacity='0';
+    try{ pbVideo.removeAttribute('src'); pbVideo.load(); }catch(e){}
+
+    if(isVideo){
+      placeMe(pbVideo);
+      var vsrc=(media && media.video && (media.video.currentSrc||media.video.src)) || (media && media.videoUrl) || '';
+      // 海报帧先打底，视频可播后淡入，避免黑屏 / 只有一帧
+      if(media && media.img && media.img.src){
+        placeMe(pbImg); pbImg.style.opacity='1'; pbImg.src=media.img.src;
+      }
+      if(vsrc){
+        pbVideo.muted=true; pbVideo.autoplay=true;
+        try{ pbVideo.setAttribute('playsinline',''); pbVideo.setAttribute('muted',''); }catch(e){}
+        var onCanPlay=function(){
+          pbVideo.removeEventListener('canplay', onCanPlay);
+          if(!isOpen) return;
+          pbVideo.style.opacity='1'; pbImg.style.opacity='0';
+          try{ pbVideo.play(); }catch(e){}
+        };
+        pbVideo.addEventListener('canplay', onCanPlay);
+        pbVideo.addEventListener('playing', function(){ try{ fetch('/__diag?stage=playing'); }catch(e){} });
+        pbVideo.addEventListener('error', function(){ try{ fetch('/__diag?stage=verr&code='+((pbVideo.error&&pbVideo.error.code)||0)); }catch(e){} });
+        pbVideo.src=vsrc; try{ pbVideo.load(); }catch(e){}
+        try{ pbVideo.play().catch(function(){}); }catch(e){}   // 在点击手势内立即触发，兼容 iOS
+        try{ fetch('/__diag?stage=openvid&hasUrl=1'); }catch(e){}
+      } else {
+        try{ fetch('/__diag?stage=openvid&hasUrl=0'); }catch(e){}
+      }
+      fxFinalEl=pbVideo; fxIsVideo=true;
+    } else {
+      placeMe(pbImg);
+      pbImg.style.transition='opacity .38s ease'; pbImg.style.opacity='0';
+      if(media && media.type==='image' && media.img && media.img.src){ pbImg.src=media.img.src; }
+      else { pbImg.src=fallbackUrl; }
+      fxFinalEl=pbImg; fxIsVideo=false;
+    }
+
+    pbEl.style.display='block';
+    requestAnimationFrame(function(){
+      pbBackdrop.style.background='rgba(4,6,11,.86)';
+      pbBackdrop.style.backdropFilter='blur(9px)';
+      pbBackdrop.style.webkitBackdropFilter='blur(9px)';
+    });
+
+    // 采样生成花瓣粒子
+    fxParticles=[];
+    var step=11;
+    var cols=Math.max(1,Math.ceil(srcW/step)), rows=Math.max(1,Math.ceil(srcH/step));
+    var cellW=finalW/cols, cellH=finalH/rows;
+    var baseSize=Math.max(cellW,cellH)*1.15;
+    for(var gy=0; gy<srcH; gy+=step){
+      for(var gx=0; gx<srcW; gx+=step){
+        var r=225,g=170,b=195;
+        if(imgData){ var idx=(gy*srcW+gx)*4; r=imgData[idx]; g=imgData[idx+1]; b=imgData[idx+2]; if(imgData[idx+3]<40) continue; }
+        var cr=Math.round(r*0.78+255*0.10+255*0.12*Math.random());
+        var cg=Math.round(g*0.78+150*0.10+90*0.12*Math.random());
+        var cb=Math.round(b*0.78+185*0.10+140*0.12*Math.random());
+        var tX=fx+(gx/srcW)*finalW, tY=fy+(gy/srcH)*finalH;
+        // 从全屏各处（含屏幕外一点）汇聚而来
+        var sX=(Math.random()*1.24-0.12)*vw;
+        var sY=(Math.random()*1.24-0.12)*vh;
+        fxParticles.push({
+          sx:sX, sy:sY, tx:tX, ty:tY,
+          col:'rgb('+cr+','+cg+','+cb+')',
+          colHi:'rgb('+Math.min(255,cr+70)+','+Math.min(255,cg+55)+','+Math.min(255,cb+60)+')',
+          size:baseSize*(0.65+Math.random()*0.6),
+          rot:Math.random()*Math.PI*2,
+          rotSpd:(Math.random()-0.5)*7,
+          ph:Math.random()*Math.PI*2
+        });
+      }
+    }
+
+    fxStart=performance.now();
+    animateFx();
+  }
+
+  function animateFx(){
+    var vw=window.innerWidth, vh=window.innerHeight;
+    function frame(now){
+      var t=(now-fxStart)/1000;
+      var T=2.05;
+      var k=easeInOutCubic(Math.min(1,t/1.65));
+      petalCtx.clearRect(0,0,vw,vh);
+      petalCtx.globalAlpha=Math.min(1,t/0.25);
+      for(var i=0;i<fxParticles.length;i++){
+        var p=fxParticles[i];
+        var swirl=Math.sin(Math.min(1,k)*Math.PI)*46;
+        var x=lerp(p.sx,p.tx,k)+Math.sin(p.ph+k*7.0)*swirl;
+        var y=lerp(p.sy,p.ty,k)+Math.cos(p.ph+k*7.0)*swirl;
+        p.rot+=p.rotSpd*0.016;
+        var squash=0.35+0.65*Math.abs(Math.cos(p.rot));
+        var pf=0.10+0.90*easeInOutCubic(Math.max(0,Math.min(1,(k-0.35)/0.55)));
+        if(pf<0.34){ drawGrain(petalCtx,x,y, Math.max(0.8, p.size*pf*0.45), p.col); }
+        else { drawPetal(petalCtx,x,y,p.size*pf,p.col,p.colHi,p.rot,squash); }
+      }
+      petalCtx.globalAlpha=1;
+      if(t<T){ fxRAF=requestAnimationFrame(frame); }
+      else {
+        if(fxIsVideo){
+          // 视频由 canplay 事件淡入；这里只触发播放
+          if(fxFinalEl){ try{ fxFinalEl.play(); }catch(e){} }
+        } else if(fxFinalEl){ fxFinalEl.style.opacity='1'; }
+        petalFx.style.transition='opacity .38s ease';
+        petalFx.style.opacity='0';
+        setTimeout(function(){
+          petalFx.style.display='none'; petalFx.style.transition=''; petalFx.style.opacity='1';
+          petalCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+          fxParticles=[];
+        }, 420);
+      }
+    }
+    fxRAF=requestAnimationFrame(frame);
+  }
+
+  function closePhoto(){
+    if(!isOpen) return; isOpen=false;
+    if(running) resumeWallVideos();
+    if(fxRAF){ cancelAnimationFrame(fxRAF); fxRAF=0; }
+    fxParticles=[];
+    petalFx.style.display='none'; petalFx.style.opacity='1'; petalFx.style.transition='';
+    petalCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+    try{ pbVideo.pause(); }catch(e){}
+    pbVideo.style.opacity='0';
+    pbImg.style.transition='opacity .3s ease';
+    pbImg.style.opacity='0';
+    pbBackdrop.style.background='rgba(4,6,11,0)';
+    pbBackdrop.style.backdropFilter='blur(0px)';
+    pbBackdrop.style.webkitBackdropFilter='blur(0px)';
+    setTimeout(function(){ pbEl.style.display='none'; pbImg.src=''; try{ pbVideo.removeAttribute('src'); pbVideo.load(); }catch(e){} fxFinalEl=null; }, 320);
+  }
+
+  function tryPick(e){
+    if(isOpen) return;
+    ndc.x=(e.clientX/window.innerWidth)*2-1; ndc.y=-(e.clientY/window.innerHeight)*2+1;
+    raycaster.setFromCamera(ndc,camera);
+    var hits=raycaster.intersectObjects(wall.children,false);
+    if(hits.length) openPhoto(hits[0].object);
+  }
+  // 缩放已移除：视角固定在圆心
+
+  canvas.addEventListener('pointerdown',onDown);
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+
+  // 指针划过带起一阵风（阵风会随时间快速衰减）
+  canvas.addEventListener('pointermove', function(e){
+    if (poi.px !== null){
+      poi.gx += (e.clientX - poi.px) * 0.010;
+      poi.gz += (e.clientY - poi.py) * 0.010;
+    }
+    poi.px = e.clientX; poi.py = e.clientY;
+  });
+
+  pbClose.addEventListener('click', closePhoto);
+  pbVideo.addEventListener('pointerdown', function(){ if(pbVideo.paused){ try{ pbVideo.play(); }catch(e){} } });
+  pbEl.addEventListener('click', function(e){ if(e.target===pbEl || e.target===pbBackdrop) closePhoto(); });
+  window.addEventListener('keydown', function(e){ if(e.key==='Escape') closePhoto(); });
+
+  // ===== 媒体导入（图片 / 视频） =====
+  var mediaList=[];
+  var mediaMask=(function(){
+    var S=256,c=document.createElement('canvas'); c.width=c.height=S; var g=c.getContext('2d');
+    g.clearRect(0,0,S,S); g.fillStyle='#ffffff'; roundRectPath(g,4,4,S-8,S-8,26); g.fill();
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  })();
+
+  function imageToGlassTexture(img){
+    var W=384,H=256,c=document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
+    g.clearRect(0,0,W,H);
+    g.save(); roundRectPath(g,10,10,W-20,H-20,31); g.clip();
+    var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
+    var sc=Math.max(W/iw,H/ih), dw=iw*sc, dh=ih*sc, dx=(W-dw)/2, dy=(H-dh)/2;
+    g.drawImage(img,dx,dy,dw,dh);
+    var hi=g.createLinearGradient(0,0,W,H);
+    hi.addColorStop(0,'rgba(255,255,255,0.20)'); hi.addColorStop(0.45,'rgba(255,255,255,0.03)');
+    hi.addColorStop(0.6,'rgba(255,255,255,0.10)'); hi.addColorStop(1,'rgba(255,255,255,0.02)');
+    g.fillStyle=hi; g.fillRect(0,0,W,H);
+    g.restore();
+    g.save(); roundRectPath(g,10,10,W-20,H-20,31);
+    g.strokeStyle='rgba(200,235,255,0.32)'; g.lineWidth=8; g.stroke();
+    g.strokeStyle='rgba(255,255,255,0.5)'; g.lineWidth=2.5; g.stroke();
+    g.restore();
+    var t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; return t;
+  }
+
+  function setVideoCover(tex, video){
+    var tileAspect=PW/PH;
+    var va=(video.videoWidth||16)/(video.videoHeight||9);
+    tex.wrapS=THREE.ClampToEdgeWrapping; tex.wrapT=THREE.ClampToEdgeWrapping;
+    if(va>tileAspect){ var sx=tileAspect/va; tex.repeat.set(sx,1); tex.offset.set((1-sx)/2,0); }
+    else { var sy=va/tileAspect; tex.repeat.set(1,sy); tex.offset.set(0,(1-sy)/2); }
+    tex.needsUpdate=true;
+  }
+
+  function applyMedia(){
+    if(!mediaList.length) return;
+    var photos=wall.children;
+    for(var i=0;i<photos.length;i++){
+      var m=mediaList[i%mediaList.length];
+      var mat=photos[i].material;
+      photos[i].userData.media=m;
+      mat.map=m.tex;
+      mat.alphaMap=mediaMask;
+      mat.needsUpdate=true;
+    }
+  }
+
+  // ===== 墙上视频：海报先上墙，少量视频就绪后替换为动态贴图 =====
+  var wallVideos=[];
+  var wallVideoPool=(function(){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+    document.body.appendChild(d); return d;
+  })();
+  var userGestured=false;
+  function resumeWallVideos(){
+    userGestured=true;
+    for(var k=0;k<wallVideos.length;k++){ try{ wallVideos[k].play(); }catch(e){} }
+  }
+  function pauseWallVideos(){
+    for(var k=0;k<wallVideos.length;k++){ try{ wallVideos[k].pause(); }catch(e){} }
+  }
+  document.addEventListener('pointerdown', resumeWallVideos, {once:true});
+  document.addEventListener('touchstart', resumeWallVideos, {once:true});
+  document.addEventListener('visibilitychange', function(){
+    if(!running) return;
+    if(document.hidden){ pauseWallVideos(); }
+    else { resumeWallVideos(); }
+  });
+  function syncMediaTexture(m){
+    var map = m.videoTex || m.tex;
+    var photos=wall.children;
+    for(var i=0;i<photos.length;i++){
+      if(photos[i].userData.media===m) photos[i].material.map=map;
+    }
+  }
+  function startWallVideos(){
+    if(wallVideos.length) return;
+    var vids=[];
+    for(var i=0;i<mediaList.length;i++){
+      var mm=mediaList[i];
+      if(mm && mm.type==='video' && mm.videoUrl && !mm.video) vids.push(mm);
+    }
+    if(!vids.length) return;
+
+    // 所有视频都动：低分辨率画布贴图 + 并发池，兼顾“全动”和流畅
+    var queue=vids.slice();
+    var MAX_CONCURRENT = IS_MOBILE ? 6 : 12;
+    var active=0;
+    var COVER_W=384, COVER_H=256;   // 与海报同尺寸，靠 alphaMap 维持圆角玻璃
+
+    function makePlayer(m){
+      var v=document.createElement('video');
+      v.setAttribute('crossorigin','anonymous');   // 云端跨域直链播放，避免画布被污染
+      v.setAttribute('muted',''); v.muted=true; v.defaultMuted=true;
+      v.setAttribute('playsinline',''); v.playsInline=true;
+      v.loop=true; v.autoplay=true; v.preload='auto';
+      v.style.cssText='position:absolute;left:-9999px;top:0;width:2px;height:2px;opacity:0';
+      wallVideoPool.appendChild(v);
+
+      var cv=document.createElement('canvas'); cv.width=COVER_W; cv.height=COVER_H;
+      var cx=cv.getContext('2d');
+      cx.fillStyle='#0a0d12'; cx.fillRect(0,0,COVER_W,COVER_H);
+      var tex=new THREE.CanvasTexture(cv); tex.minFilter=THREE.LinearFilter;
+      m.video=v; m.videoTex=tex; m._wallCtx=cx; m._wallCanvas=cv;
+
+      function draw(){
+        if(!m.video || v.readyState < 2) return;
+        var vw=v.videoWidth||1, vh=v.videoHeight||1;
+        var sc=Math.max(COVER_W/vw, COVER_H/vh), dw=vw*sc, dh=vh*sc;
+        try{ cx.drawImage(v,(COVER_W-dw)/2,(COVER_H-dh)/2,dw,dh); tex.needsUpdate=true; }catch(e){}
+      }
+      var started=false;
+      function beginDraw(){
+        if(started) return; started=true;
+        draw(); syncMediaTexture(m);
+        if(v.requestVideoFrameCallback){
+          var onVF=function(){ draw(); if(m.video) v.requestVideoFrameCallback(onVF); };
+          v.requestVideoFrameCallback(onVF);
+        } else {
+          m._wallTimer=setInterval(function(){ if(!m.video){ clearInterval(m._wallTimer); return; } draw(); }, 80);
+        }
+      }
+      v.addEventListener('loadeddata', beginDraw);
+      v.addEventListener('canplay', beginDraw);
+      v.addEventListener('error', function(){ m.videoTex=null; syncMediaTexture(m); if(m._wallTimer){clearInterval(m._wallTimer);m._wallTimer=0;} });
+      v.src=m.videoUrl; try{ v.load(); }catch(e){}
+      v.play().catch(function(){});
+      wallVideos.push(v);
+
+      var done=false;
+      function release(){ if(done) return; done=true; active--; setTimeout(kick, 40); }
+      v.addEventListener('canplay', release);
+      v.addEventListener('error', release);
+      setTimeout(release, 4000);
+    }
+    function kick(){
+      while(active<MAX_CONCURRENT && queue.length){
+        var m=queue.shift();
+        if(!m || m.video) continue;
+        active++;
+        makePlayer(m);
+      }
+    }
+    kick();
+  }
+
+  function loadMediaFiles(files){
+    if(!files || !files.length) return;
+    var pending=files.length;
+    function done(){ if(--pending<=0) applyMedia(); }
+    for(var i=0;i<files.length;i++){
+      (function(file){
+        var type=file.type||'';
+        if(type.indexOf('image')===0){
+          var img=new Image();
+          img.onload=function(){ mediaList.push({type:'image', tex:imageToGlassTexture(img), img:img}); done(); };
+          img.onerror=done;
+          img.src=URL.createObjectURL(file);
+        } else if(type.indexOf('video')===0){
+          var v=document.createElement('video');
+          v.muted=true; v.loop=true; v.playsInline=true; v.autoplay=true;
+          v.src=URL.createObjectURL(file);
+          var vt=new THREE.VideoTexture(v); vt.minFilter=THREE.LinearFilter;
+          v.addEventListener('loadedmetadata', function(){ setVideoCover(vt, v); });
+          v.play().catch(function(){});
+          mediaList.push({type:'video', tex:vt, video:v});
+          done();
+        } else { done(); }
+      })(files[i]);
+    }
+  }
+
+  var mediaInput=document.getElementById('mediaInput');
+  var importBtn=document.getElementById('importBtn');
+  if(importBtn && mediaInput){
+    importBtn.addEventListener('click', function(){ mediaInput.click(); });
+    mediaInput.addEventListener('change', function(e){ loadMediaFiles(e.target.files); mediaInput.value=''; });
+  }
+  window.addEventListener('dragover', function(e){ e.preventDefault(); });
+  window.addEventListener('drop', function(e){ e.preventDefault(); if(e.dataTransfer && e.dataTransfer.files) loadMediaFiles(e.dataTransfer.files); });
+
+  window.addEventListener('resize',function(){
+    camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+  });
+
+  var lastT = performance.now();
+  var rafId=0, running=true;
+  function tick(){
+    if(!running) return;
+    var now = performance.now();
+    var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if(!state.dragging){
+      if(Math.abs(state.vx)>0.0004){ wall.rotation.y+=state.vx; state.vx*=0.94; }
+      else { wall.rotation.y+=0.0012; }
+    }
+    if(dust){ dust.rotation.y += 0.0005; }
+    updatePetals(dt);
+    if(skyDome){ skyDome.rotation.y += dt * 0.003; }
+    if(skyObjects){ skyObjects.rotation.y += dt * 0.0015; }
+    if(moonSprite){
+      moonSprite.position.y = moonBaseY + Math.sin(petalT*0.6)*0.12;
+      moonGlowA.position.copy(moonSprite.position);
+      moonGlowB.position.copy(moonSprite.position);
+      moonGlowA.material.opacity = 0.55 + 0.12*Math.sin(petalT*1.4);
+      moonGlowB.material.opacity = 0.18 + 0.07*Math.sin(petalT*0.9+1.3);
+    }
+    updateMeteors(dt);
+    auroraUniforms.uTime.value = petalT;
+    if(auroraDome){ auroraDome.rotation.y += dt * 0.004; }
+    if(twinkleStars){ twinkleStars.rotation.y += dt * 0.004; twinkleUniforms.uTime.value = petalT; }
+    renderer.render(scene,camera);
+    rafId=requestAnimationFrame(tick);
+  }
+
+  rebuildWall();
+  buildRoom();
+  buildLighting();
+  buildPetals();
+  buildGroundPetals();
+  applyCamera();
+  tick();
+
+  // ===== 分享模式：从服务器加载媒体 + 退出销毁 =====
+  var shareToken=(location.pathname.match(/\/s\/([A-Za-z0-9_\-]+)/)||[])[1];
+  if(shareToken){
+    var exitBtnEl=document.getElementById('exitBtn'); if(exitBtnEl) exitBtnEl.style.display='block';
+    // 视频只加载海报帧（很小）；点开时才真正加载视频，避免几十个大视频同时下载 / 解码
+    var loadTip=document.getElementById('loadTip'); if(loadTip) loadTip.style.display='block';
+    var loaded=0,total=1;
+    function setTip(){ if(loadTip) loadTip.textContent='正在布展 '+loaded+' / '+total; }
+    function loadOne(item){
+      return new Promise(function(resolve){
+        if(item.kind==='image'){
+          var im=new Image();
+          im.crossOrigin='anonymous';
+          im.onload=function(){ resolve({type:'image',tex:imageToGlassTexture(im),img:im}); };
+          im.onerror=function(){ resolve(null); };
+          im.src=item.url;
+        } else if(item.kind==='video'){
+          if(item.poster){
+            var pim=new Image();
+            pim.crossOrigin='anonymous';
+            pim.onload=function(){ resolve({type:'video',tex:imageToGlassTexture(pim),img:pim,videoUrl:item.url}); };
+            pim.onerror=function(){ resolve({type:'video',tex:makeTexture(0),img:null,videoUrl:item.url}); };
+            pim.src=item.poster;
+          } else {
+            resolve({type:'video',tex:makeTexture(0),img:null,videoUrl:item.url});
+          }
+        } else resolve(null);
+      });
+    }
+    fetch('/api/'+shareToken+'/manifest',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+      if(!d || !d.ok){ if(loadTip) loadTip.style.display='none'; return; }
+      var list=d.media||[]; total=list.length||1; setTip();
+      // 并行加载（浏览器自动限流），Promise.all 保证顺序与 manifest 一致
+      var tasks=list.map(function(item){
+        return loadOne(item).then(function(m){ loaded++; setTip(); return m; });
+      });
+      Promise.all(tasks).then(function(arr){
+        mediaList=arr.filter(Boolean);
+        applyMedia();
+        startWallVideos();
+        try{ fetch('/__diag?stage=loaded&n='+mediaList.length+'&t='+list.length); }catch(e){}
+        if(location.hash==='#tv'){ setTimeout(function(){ var ph=wall.children; for(var i=0;i<ph.length;i++){ if(ph[i].userData.media && ph[i].userData.media.type==='video'){ openPhoto(ph[i]); try{fetch('/__diag?stage=autotv');}catch(e){} break; } } }, 2500); }
+        if(loadTip) loadTip.style.display='none';
+      });
+    }).catch(function(){ if(loadTip) loadTip.style.display='none'; });
+
+    var exitMask=document.getElementById('exitMask');
+    var destroyedEl=document.getElementById('destroyed');
+    var toastEl=document.getElementById('toast');
+    var saveDoneEl=document.getElementById('saveDone');
+    var saveDoneOk=document.getElementById('saveDoneOk');
+    var saveZipBtn=document.getElementById('saveZipBtn');
+    var confirmExitBtn=document.getElementById('confirmExitBtn');
+    var confirmText=confirmExitBtn?confirmExitBtn.textContent:'确认退出并销毁';
+    var saveText=saveZipBtn?saveZipBtn.textContent:'保存全部为 ZIP';
+
+    var dialogOpen=false, armed=false, armTimer=0, destroying=false, destroyed=false;
+
+    function showToast(msg, ms){
+      if(!toastEl) return;
+      toastEl.textContent=msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._t);
+      toastEl._t=setTimeout(function(){ toastEl.classList.remove('show'); }, ms||2200);
+    }
+    function showSaveDone(){ if(saveDoneEl) saveDoneEl.classList.add('show'); }
+    if(saveDoneOk) saveDoneOk.addEventListener('click', function(){ if(saveDoneEl) saveDoneEl.classList.remove('show'); });
+    if(saveDoneEl) saveDoneEl.addEventListener('click', function(e){ if(e.target===saveDoneEl) saveDoneEl.classList.remove('show'); });
+    function resetArm(){
+      armed=false;
+      if(armTimer){ clearTimeout(armTimer); armTimer=0; }
+      if(confirmExitBtn && !destroying && !destroyed) confirmExitBtn.textContent=confirmText;
+    }
+    function openDialog(){
+      if(destroyed || destroying) return;
+      resetArm();
+      dialogOpen=true;
+      exitMask.classList.add('show');
+    }
+    function closeDialog(){
+      if(destroying) return;         // 销毁进行中不可关闭
+      dialogOpen=false;
+      resetArm();
+      exitMask.classList.remove('show');
+    }
+    function shutdownScene(){
+      running=false;
+      if(rafId){ try{ cancelAnimationFrame(rafId); }catch(e){} rafId=0; }
+      if(fxRAF){ try{ cancelAnimationFrame(fxRAF); }catch(e){} fxRAF=0; }
+      pauseWallVideos();
+      for(var i=0;i<wallVideos.length;i++){
+        var v=wallVideos[i];
+        try{ v.removeAttribute('src'); v.load(); }catch(e){}
+      }
+      try{ pbVideo.pause(); pbVideo.removeAttribute('src'); pbVideo.load(); }catch(e){}
+      for(var j=0;j<mediaList.length;j++){ var m=mediaList[j]; if(m && m.videoTex){ try{ m.videoTex.dispose(); }catch(e){} m.videoTex=null; } }
+      wallVideos=[];
+      mediaList=[];
+      try{ petalCtx.clearRect(0,0,window.innerWidth,window.innerHeight); }catch(e){}
+      document.body.style.background='#070a0f';
+    }
+
+    if(exitBtnEl) exitBtnEl.addEventListener('click', openDialog);
+    exitMask.addEventListener('click', function(e){ if(e.target===exitMask) closeDialog(); });
+
+    // ESC：弹窗打开时先关弹窗，否则关大图
+    window.addEventListener('keydown', function(e){
+      if(e.key!=='Escape') return;
+      if(dialogOpen){ closeDialog(); } else { closePhoto(); }
+    });
+
+    // 保存全部：防重复点击；下载启动后给出祝福语
+    if(saveZipBtn) saveZipBtn.addEventListener('click', function(){
+      if(saveZipBtn.disabled || destroying) return;
+      saveZipBtn.disabled=true;
+      saveZipBtn.textContent='正在打包，请稍候…';
+      var a=document.createElement('a');
+      a.href='/api/'+shareToken+'/zip';
+      a.download='my-media.zip';
+      document.body.appendChild(a);
+      try{ a.click(); }catch(e){}
+      a.remove();
+      setTimeout(function(){ showSaveDone(); }, 1200);
+      setTimeout(function(){ saveZipBtn.disabled=false; saveZipBtn.textContent=saveText; }, 4000);
+    });
+
+    // 确认销毁：两步确认；成功→“好好生活”；失败→提示并可重试
+    if(confirmExitBtn) confirmExitBtn.addEventListener('click', function(){
+      if(destroying || destroyed || confirmExitBtn.disabled) return;
+      if(!armed){
+        armed=true;
+        confirmExitBtn.textContent='再点一次，永久销毁';
+        armTimer=setTimeout(function(){ armed=false; if(!destroying && !destroyed) confirmExitBtn.textContent=confirmText; },4000);
+        return;
+      }
+      resetArm();
+      destroying=true;
+      confirmExitBtn.disabled=true;
+      if(saveZipBtn) saveZipBtn.disabled=true;
+      confirmExitBtn.textContent='正在销毁…';
+      fetch('/api/'+shareToken+'/destroy',{method:'POST',credentials:'same-origin'})
+        .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+        .then(function(d){
+          if(!d || !d.ok) throw new Error('destroy failed');
+          destroyed=true; destroying=false; dialogOpen=false;
+          exitMask.classList.remove('show');
+          exitMask.style.display='none';
+          if(exitBtnEl) exitBtnEl.style.display='none';
+          if(saveZipBtn) saveZipBtn.disabled=true;
+          confirmExitBtn.disabled=true;
+          destroyedEl.classList.add('show');
+          showToast('好好生活', 2600);
+          shutdownScene();
+        })
+        .catch(function(){
+          destroying=false;
+          confirmExitBtn.disabled=false;
+          if(saveZipBtn) saveZipBtn.disabled=false;
+          confirmExitBtn.textContent='销毁失败，请重试';
+          showToast('销毁失败，请稍后重试', 2000);
+          setTimeout(function(){ if(!destroying && !destroyed) confirmExitBtn.textContent=confirmText; },1800);
+        });
+    });
+  }
+})();
+</script>
+</body>
+</html>
