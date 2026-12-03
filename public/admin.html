@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>一次性照片墙 · 管理后台</title>
+<style>
+  :root{--bg:#0a0d12;--panel:#121821;--line:rgba(255,255,255,.1);--text:#e7edf6;--muted:#8b98ab;--accent:#5b8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 50% 0%,#0f1622,#070a0f 70%);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,sans-serif;min-height:100vh;padding:40px 20px}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 6px;font-weight:700}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input[type=text],input[type=password]{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:9px;padding:11px 12px;color:var(--text);font:inherit;outline:none}
+  input:focus{border-color:rgba(91,140,255,.6)}
+  button{font:inherit;font-size:13px;cursor:pointer;border-radius:9px;padding:10px 16px;border:1px solid transparent;transition:.15s}
+  .primary{background:linear-gradient(180deg,#6b9bff,#4a74e8);color:#fff;box-shadow:0 8px 24px rgba(60,110,230,.35)}
+  .primary:hover{filter:brightness(1.08)}
+  .ghost{background:rgba(255,255,255,.06);color:var(--text);border-color:var(--line)}
+  .ghost:hover{background:rgba(255,255,255,.12)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .status{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.7;white-space:pre-wrap}
+  .link{word-break:break-all;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.4);
+    border-radius:8px;padding:10px;font-size:13px;color:#cfe0ff;margin-top:10px;display:none}
+  ul{list-style:none;padding:0;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+  li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;gap:10px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08)}
+  .hide{display:none}
+  .hint{font-size:12px;color:#7d8a9c;margin-top:10px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>一次性照片墙 · 管理后台</h1>
+  <div class="sub">上传照片/视频 → 生成一次性链接 → 发给对方（仅可打开一次）</div>
+
+  <div class="card" id="loginCard">
+    <label>管理密码</label>
+    <div class="row">
+      <input type="password" id="pw" placeholder="输入管理密码" style="flex:1;min-width:200px">
+      <button class="primary" id="loginBtn">登录</button>
+    </div>
+    <div class="status" id="loginMsg"></div>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="card">
+      <label>作品标题</label>
+      <div class="row">
+        <input type="text" id="title" placeholder="例如：旅行相册" style="flex:1;min-width:200px">
+        <button class="primary" id="createBtn">创建分享链接</button>
+      </div>
+      <div class="link" id="linkBox"></div>
+      <div class="hint">先创建分享，再上传媒体到该分享下。</div>
+    </div>
+
+    <div class="card">
+      <label>上传照片 / 视频（可多选）</label>
+      <input type="file" id="files" accept="image/*,video/*" multiple style="color:var(--muted);font-size:13px">
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="uploadBtn">开始上传</button>
+        <button class="ghost" id="listBtn">刷新分享列表</button>
+      </div>
+      <div class="status" id="log"></div>
+      <div class="hint">建议先用 ffmpeg 把视频转成 H.264 MP4（见 scripts/prepare_media.py），手机兼容性最好。</div>
+    </div>
+
+    <div class="card">
+      <label>已有分享</label>
+      <ul id="shareList"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentToken = null;
+const $ = id => document.getElementById(id);
+function log(msg){ $('log').textContent = msg; }
+
+async function api(url, opts){
+  const r = await fetch(url, Object.assign({credentials:'same-origin'}, opts||{}));
+  return r.json().catch(()=>({ok:false}));
+}
+
+$('loginBtn').onclick = async () => {
+  const pw = $('pw').value.trim();
+  const d = await api('/admin/api/login?pw=' + encodeURIComponent(pw), {method:'POST'});
+  if(d.ok){ $('loginCard').classList.add('hide'); $('app').classList.remove('hide'); refreshList(); }
+  else { $('loginMsg').textContent = '密码错误'; }
+};
+$('pw').addEventListener('keydown', e=>{ if(e.key==='Enter') $('loginBtn').click(); });
+
+$('createBtn').onclick = async () => {
+  const title = $('title').value.trim() || '未命名';
+  const d = await api('/admin/api/share?title=' + encodeURIComponent(title), {method:'POST'});
+  if(d.ok){
+    currentToken = d.token;
+    const link = location.origin + '/s/' + d.token;
+    $('linkBox').style.display='block';
+    $('linkBox').textContent = '一次性链接：' + link;
+    log('已创建。现在选择文件并上传到该分享。');
+  } else log('创建失败：' + (d.error||''));
+};
+
+$('uploadBtn').onclick = async () => {
+  const files = $('files').files;
+  if(!currentToken){ log('请先创建分享链接'); return; }
+  if(!files || !files.length){ log('请选择文件'); return; }
+  let ok=0, fail=0;
+  for(let i=0;i<files.length;i++){
+    const f = files[i];
+    const kind = f.type.startsWith('video') ? 'video' : 'image';
+    log('上传中 ('+(i+1)+'/'+files.length+')：'+f.name+' ...');
+    try{
+      const d = await api('/admin/api/upload?token='+encodeURIComponent(currentToken)
+        +'&name='+encodeURIComponent(f.name)+'&kind='+kind, {method:'POST', body:f});
+      if(d.ok) ok++; else { fail++; }
+    }catch(e){ fail++; }
+  }
+  log('上传完成：成功 '+ok+'，失败 '+fail);
+};
+
+$('listBtn').onclick = refreshList;
+async function refreshList(){
+  const d = await api('/admin/api/list');
+  if(!d.ok){ return; }
+  const ul = $('shareList'); ul.innerHTML='';
+  (d.shares||[]).forEach(s=>{
+    const li = document.createElement('li');
+    const status = s.destroyed ? '已销毁' : (s.opened ? '已打开' : '未使用');
+    li.innerHTML = '<span>' + (s.title||'未命名') + ' · <code>' + s.token + '</code></span>'
+      + '<span class="badge">' + status + '</span>';
+    ul.appendChild(li);
+  });
+  if(!(d.shares||[]).length) ul.innerHTML = '<li>暂无分享</li>';
+}
+</script>
+</body>
+</html>
