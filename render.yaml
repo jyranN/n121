@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: n121
+    runtime: docker
+    plan: free
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: BUCKET
+        value: n121
